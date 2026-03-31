@@ -80,10 +80,10 @@ const coreModules = [
     icon: BookOpen,
     title: '知识顾问',
     subtitle: '知识赋能，持续优化',
-    description: '知识库管理、产品智囊、AI配置',
+    description: '知识库管理、智能问答、AI配置',
     color: '#06B6D4',
     lightColor: '#ECFEFF',
-    features: ['知识库管理', '产品智囊', '智能问答']
+    features: ['知识库管理', '智能问答', '智能问答']
   }
 ]
 

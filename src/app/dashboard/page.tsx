@@ -33,6 +33,10 @@ import BusinessModule from '@/components/dashboard/business/BusinessModule'
 import B2BLeads from '@/components/dashboard/business/B2BLeads'
 import CustomerAssetCenter from '@/components/dashboard/business/CustomerAssetCenter'
 import BatchReachModule from '@/components/dashboard/business/BatchReachModule'
+import DMAggregation from '@/components/dashboard/sales/DMAggregation'
+import SalesCenterModule from '@/components/dashboard/sales/SalesCenterModule'
+import WechatAssistant from '@/components/dashboard/sales/WechatAssistant'
+import OrderManagement from '@/components/dashboard/sales/OrderManagement'
 
 // Competitor Analysis Mock Data
 const competitorData = [
@@ -109,7 +113,7 @@ const modulesData: Record<string, any> = {
       { id: 'topics', title: '选题规划', icon: Target },
       { id: 'strategy', title: '营销策略', icon: Zap },
       { id: 'scripts', title: '脚本生成', icon: FileText },
-      { id: 'copy-library', title: '文案库', icon: Copy },
+      // { id: 'copy-library', title: '文案库', icon: Copy },
       { id: 'competitor', title: '竞品分析', icon: TrendingDown }
     ]
   },
@@ -124,7 +128,7 @@ const modulesData: Record<string, any> = {
       { id: 'digital-human', title: '数字人克隆', icon: User },
       { id: 'image-gen', title: '图片生成', icon: Image },
       { id: 'sora', title: '文生视频', icon: Play },
-      { id: 'ai-copywrite', title: 'AI仿写', icon: Edit3 },
+      { id: 'ai-copywrite', title: '文案仿写', icon: Edit3 },
       { id: 'tasks', title: '合成任务', icon: Clock3 }
     ]
   },
@@ -160,9 +164,10 @@ const modulesData: Record<string, any> = {
     lightColor: '#FFFBEB',
     items: [
       { id: 'dm-aggregation', title: '私信聚合', icon: MessageCircle },
-      { id: 'personal-wechat', title: 'AI个微', icon: User },
-      { id: 'enterprise-wechat', title: 'AI企微', icon: UserCheck },
-      { id: 'sales-scripts', title: '销售话术', icon: FileText },
+      { id: 'wechat-assistant', title: '微助手', icon: UserCheck },
+      // { id: 'personal-wechat', title: 'AI个微', icon: User },
+      // { id: 'enterprise-wechat', title: 'AI企微', icon: UserCheck },
+      // { id: 'sales-scripts', title: '销售话术', icon: FileText },
       { id: 'funnel', title: '销售漏斗', icon: Layers },
       { id: 'promotion', title: '订单管理', icon: ShoppingCart },
       { id: 'ai-config', title: 'AI配置', icon: Brain }
@@ -175,7 +180,7 @@ const modulesData: Record<string, any> = {
     lightColor: '#ECFEFF',
     items: [
       { id: 'knowledge-base', title: '知识库管理', icon: BookOpen },
-      { id: 'products', title: '产品智囊', icon: Cpu }
+      { id: 'products', title: '智能问答', icon: Cpu }
     ]
   },
   infrastructure: {
@@ -385,7 +390,7 @@ const roleOverviewCards = [
   { id: 'promoter', title: '推广专员', icon: Share2, color: '#3B82F6', stats: ['账号绑定', '智能发布', '定时任务', 'POI管理'], count: '5个任务', progress: 82 },
   { id: 'business', title: '市场情报官', icon: Users, color: '#10B981', stats: ['公域流量获客', 'B2B精准获客', '客户资产中心', '批量触达'], count: '23个任务', progress: 71 },
   { id: 'sales', title: '销售中心', icon: MessageCircle, color: '#F59E0B', stats: ['私信聚合', '销售话术', '销售漏斗', '订单管理'], count: '15个任务', progress: 88 },
-  { id: 'knowledge', title: '知识顾问', icon: BookOpen, color: '#06B6D4', stats: ['知识库', '产品智囊', 'AI配置'], count: '3个任务', progress: 95 }
+  { id: 'knowledge', title: '知识顾问', icon: BookOpen, color: '#06B6D4', stats: ['知识库', '智能问答', 'AI配置'], count: '3个任务', progress: 95 }
 ]
 
 // Chart Components
@@ -2509,7 +2514,42 @@ function DashboardContent() {
             <BatchReachModule />
           )}
 
-          {activeItem && activeItem !== 'topics' && activeItem !== 'strategy' && activeItem !== 'scripts' && activeItem !== 'competitor' && activeItem !== 'account-binding' && activeItem !== 'publish' && activeItem !== 'scheduled-tasks' && activeItem !== 'poi' && activeItem !== 'analytics' && activeItem !== 'social-leads' && activeItem !== 'b2b-leads' && activeItem !== 'customer-assets' && activeItem !== 'batch-reach' && (
+          {/* DM Aggregation Module Content - 私信聚合 */}
+          {(activeItem === 'dm-aggregation') && (
+            <SalesCenterModule initialTab="dm-aggregation" />
+          )}
+
+          {/* Wechat Assistant Module Content - 微助手 */}
+          {(activeItem === 'wechat-assistant') && (
+            <SalesCenterModule initialTab="wechat-assistant" />
+          )}
+
+          {/* Sales Funnel Module Content - 销售漏斗 */}
+          {(activeItem === 'funnel') && (
+            <SalesCenterModule initialTab="funnel" />
+          )}
+
+          {/* AI Config Module Content - AI配置 */}
+          {(activeItem === 'ai-config') && (
+            <SalesCenterModule initialTab="ai-config" />
+          )}
+
+          {/* Order Management Module Content - 订单管理 */}
+          {(activeItem === 'promotion') && (
+            <OrderManagement />
+          )}
+
+          {/* AI个微 Module Content */}
+          {(activeItem === 'personal-wechat') && (
+            <WechatAssistant wechatType="personal" />
+          )}
+
+          {/* AI企微 Module Content */}
+          {(activeItem === 'enterprise-wechat') && (
+            <WechatAssistant wechatType="enterprise" />
+          )}
+
+          {activeItem && activeItem !== 'topics' && activeItem !== 'strategy' && activeItem !== 'scripts' && activeItem !== 'competitor' && activeItem !== 'account-binding' && activeItem !== 'publish' && activeItem !== 'scheduled-tasks' && activeItem !== 'poi' && activeItem !== 'analytics' && activeItem !== 'social-leads' && activeItem !== 'b2b-leads' && activeItem !== 'customer-assets' && activeItem !== 'batch-reach' && activeItem !== 'dm-aggregation' && activeItem !== 'wechat-assistant' && activeItem !== 'personal-wechat' && activeItem !== 'enterprise-wechat' && activeItem !== 'funnel' && activeItem !== 'ai-config' && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
