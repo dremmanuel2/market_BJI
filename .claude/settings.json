@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run:*)",
+      "Bash(node --check src/app/dashboard/page.tsx)",
+      "Bash(dir \"d:\\\\ClaudeCode\\\\ai_market_static\\\\src\\\\app\")",
+      "Bash(find d:ClaudeCodeai_market_staticsrc -name *.tsx -type f)",
+      "Bash(npm install:*)",
+      "Bash(mkdir -p \"d:/ClaudeCode/ai_market_static/src/app/content-planner/competitor\")",
+      "Bash(mkdir -p \"d:/ClaudeCode/ai_market_static/src/components/content-planner\")",
+      "Bash(taskkill /F /FI 'PID ne 0')",
+      "Bash(for port:*)",
+      "Bash(do netstat:*)",
+      "Bash(grep \":$port\")",
+      "Read(//d/ClaudeCode/ai_market_static/**)",
+      "Bash(xargs -I {} taskkill /F /PID {})",
+      "Bash(done)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill /F /PID 36840)",
+      "Bash(taskkill /F /PID 20512)",
+      "Bash(taskkill /F /PID 23244)",
+      "Bash(taskkill /F /IM node.exe)",
+      "Bash(wmic process:*)",
+      "Bash(tasklist /FI \"PID eq 36840\")",
+      "Bash(powershell -Command \"Get-NetTCPConnection -LocalPort 3000,3001,3002,3003 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_OwningProcess -Force -ErrorAction SilentlyContinue }\")",
+      "Bash(powershell -ExecutionPolicy Bypass -File \"d:/ClaudeCode/ai_market_static/kill-ports.ps1\")",
+      "Bash(curl -s http://localhost:3000/promoter)"
+    ],
+    "additionalDirectories": [
+      "d:\\ClaudeCode\\ai_market_static\\src\\components"
+    ]
+  }
+}
