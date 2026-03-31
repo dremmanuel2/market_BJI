@@ -58,7 +58,7 @@ const coreModules = [
   {
     id: 'business',
     icon: Users,
-    title: '商务拓展',
+    title: '市场情报官',
     subtitle: '精准获客，高效转化',
     description: '公域流量获客、B2B精准获客、客户资产中心、批量触达',
     color: '#10B981',
@@ -70,10 +70,10 @@ const coreModules = [
     icon: MessageCircle,
     title: '销售中心',
     subtitle: '私信聚合，智能促单',
-    description: '聊查助手、微助手、销售话术、销售漏斗、促单管理、AI配置',
+    description: '聊查助手、微助手、销售话术、销售漏斗、订单管理、AI配置',
     color: '#F59E0B',
     lightColor: '#FFFBEB',
-    features: ['私信聚合', 'AI自动回复', '销售话术', '促单管理']
+    features: ['私信聚合', 'AI自动回复', '销售话术', '订单管理']
   },
   {
     id: 'knowledge',

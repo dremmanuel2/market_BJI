@@ -912,7 +912,6 @@ export default function BusinessModule() {
 
   return (
     <div className="space-y-6">
-      {/* Section Header */}
 
       {/* Horizontal Navigation Tabs */}
       <div className="bg-white rounded-2xl border border-gray-100 p-1.5 inline-flex">

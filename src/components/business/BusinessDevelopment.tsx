@@ -557,7 +557,7 @@ export default function BusinessDevelopment() {
               <Users className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-gray-900">商务拓展</h1>
+              <h1 className="text-xl font-bold text-gray-900">市场情报官</h1>
               <p className="text-sm text-gray-500">公域流量获客 · B2B精准获客 · 批量触达</p>
             </div>
           </div>

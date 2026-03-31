@@ -30,6 +30,9 @@ import ScheduledTasksContent from '@/components/dashboard/promoter/ScheduledTask
 import POIContent from '@/components/dashboard/promoter/POIManagement'
 import AnalyticsContent from '@/components/dashboard/promoter/Analytics'
 import BusinessModule from '@/components/dashboard/business/BusinessModule'
+import B2BLeads from '@/components/dashboard/business/B2BLeads'
+import CustomerAssetCenter from '@/components/dashboard/business/CustomerAssetCenter'
+import BatchReachModule from '@/components/dashboard/business/BatchReachModule'
 
 // Competitor Analysis Mock Data
 const competitorData = [
@@ -139,7 +142,7 @@ const modulesData: Record<string, any> = {
     ]
   },
   business: {
-    title: '商务拓展',
+    title: '市场情报官',
     icon: Users,
     color: '#10B981',
     lightColor: '#ECFDF5',
@@ -161,7 +164,7 @@ const modulesData: Record<string, any> = {
       { id: 'enterprise-wechat', title: 'AI企微', icon: UserCheck },
       { id: 'sales-scripts', title: '销售话术', icon: FileText },
       { id: 'funnel', title: '销售漏斗', icon: Layers },
-      { id: 'promotion', title: '促单管理', icon: ShoppingCart },
+      { id: 'promotion', title: '订单管理', icon: ShoppingCart },
       { id: 'ai-config', title: 'AI配置', icon: Brain }
     ]
   },
@@ -380,8 +383,8 @@ const roleOverviewCards = [
   { id: 'content', title: '内容策划官', icon: TrendingUp, color: '#FF6B00', stats: ['选题规划', '营销策略', '脚本生成', '文案库'], count: '12个任务', progress: 78 },
   { id: 'media', title: '多媒体制作人', icon: Film, color: '#8B5CF6', stats: ['素材管理', '智能剪辑', '数字人克隆', '文生视频'], count: '8个任务', progress: 65 },
   { id: 'promoter', title: '推广专员', icon: Share2, color: '#3B82F6', stats: ['账号绑定', '智能发布', '定时任务', 'POI管理'], count: '5个任务', progress: 82 },
-  { id: 'business', title: '商务拓展', icon: Users, color: '#10B981', stats: ['公域流量获客', 'B2B精准获客', '客户资产中心', '批量触达'], count: '23个任务', progress: 71 },
-  { id: 'sales', title: '销售中心', icon: MessageCircle, color: '#F59E0B', stats: ['私信聚合', '销售话术', '销售漏斗', '促单管理'], count: '15个任务', progress: 88 },
+  { id: 'business', title: '市场情报官', icon: Users, color: '#10B981', stats: ['公域流量获客', 'B2B精准获客', '客户资产中心', '批量触达'], count: '23个任务', progress: 71 },
+  { id: 'sales', title: '销售中心', icon: MessageCircle, color: '#F59E0B', stats: ['私信聚合', '销售话术', '销售漏斗', '订单管理'], count: '15个任务', progress: 88 },
   { id: 'knowledge', title: '知识顾问', icon: BookOpen, color: '#06B6D4', stats: ['知识库', '产品智囊', 'AI配置'], count: '3个任务', progress: 95 }
 ]
 
@@ -873,7 +876,7 @@ function DashboardContent() {
                     { name: '内容策划官', status: 'running', tasks: 12 },
                     { name: '多媒体制作人', status: 'running', tasks: 8 },
                     { name: '推广专员', status: 'idle', tasks: 0 },
-                    { name: '商务拓展', status: 'running', tasks: 23 },
+                    { name: '市场情报官', status: 'running', tasks: 23 },
                     { name: '销售中心', status: 'running', tasks: 15 },
                     { name: '知识顾问', status: 'idle', tasks: 0 }
                   ].map((employee) => (
@@ -2489,6 +2492,21 @@ function DashboardContent() {
           {/* Business Module Content - 公域流量获客 */}
           {(activeItem === 'social-leads') && (
             <BusinessModule />
+          )}
+
+          {/* B2B Leads Module Content - B2B精准获客 */}
+          {(activeItem === 'b2b-leads') && (
+            <B2BLeads />
+          )}
+
+          {/* Customer Asset Center Module Content - 客户资产中心 */}
+          {(activeItem === 'customer-assets') && (
+            <CustomerAssetCenter />
+          )}
+
+          {/* Batch Reach Module Content - 批量触达 */}
+          {(activeItem === 'batch-reach') && (
+            <BatchReachModule />
           )}
 
           {activeItem && activeItem !== 'topics' && activeItem !== 'strategy' && activeItem !== 'scripts' && activeItem !== 'competitor' && activeItem !== 'account-binding' && activeItem !== 'publish' && activeItem !== 'scheduled-tasks' && activeItem !== 'poi' && activeItem !== 'analytics' && activeItem !== 'social-leads' && activeItem !== 'b2b-leads' && activeItem !== 'customer-assets' && activeItem !== 'batch-reach' && (
