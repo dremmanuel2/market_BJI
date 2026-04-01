@@ -37,6 +37,7 @@ import DMAggregation from '@/components/dashboard/sales/DMAggregation'
 import SalesCenterModule from '@/components/dashboard/sales/SalesCenterModule'
 import WechatAssistant from '@/components/dashboard/sales/WechatAssistant'
 import OrderManagement from '@/components/dashboard/sales/OrderManagement'
+import { KnowledgeBaseManagement, IntelligentQA } from '@/components/dashboard/knowledge/KnowledgeAdvisorModule'
 
 // Competitor Analysis Mock Data
 const competitorData = [
@@ -2539,6 +2540,16 @@ function DashboardContent() {
             <OrderManagement />
           )}
 
+          {/* Knowledge Advisor Module Content - 知识库管理 */}
+          {(activeItem === 'knowledge-base') && (
+            <KnowledgeBaseManagement />
+          )}
+
+          {/* Intelligent QA Module Content - 智能问答 */}
+          {(activeItem === 'products') && (
+            <IntelligentQA />
+          )}
+
           {/* AI个微 Module Content */}
           {(activeItem === 'personal-wechat') && (
             <WechatAssistant wechatType="personal" />
@@ -2549,7 +2560,7 @@ function DashboardContent() {
             <WechatAssistant wechatType="enterprise" />
           )}
 
-          {activeItem && activeItem !== 'topics' && activeItem !== 'strategy' && activeItem !== 'scripts' && activeItem !== 'competitor' && activeItem !== 'account-binding' && activeItem !== 'publish' && activeItem !== 'scheduled-tasks' && activeItem !== 'poi' && activeItem !== 'analytics' && activeItem !== 'social-leads' && activeItem !== 'b2b-leads' && activeItem !== 'customer-assets' && activeItem !== 'batch-reach' && activeItem !== 'dm-aggregation' && activeItem !== 'wechat-assistant' && activeItem !== 'personal-wechat' && activeItem !== 'enterprise-wechat' && activeItem !== 'funnel' && activeItem !== 'ai-config' && (
+          {activeItem && activeItem !== 'topics' && activeItem !== 'strategy' && activeItem !== 'scripts' && activeItem !== 'competitor' && activeItem !== 'account-binding' && activeItem !== 'publish' && activeItem !== 'scheduled-tasks' && activeItem !== 'poi' && activeItem !== 'analytics' && activeItem !== 'social-leads' && activeItem !== 'b2b-leads' && activeItem !== 'customer-assets' && activeItem !== 'batch-reach' && activeItem !== 'dm-aggregation' && activeItem !== 'wechat-assistant' && activeItem !== 'personal-wechat' && activeItem !== 'enterprise-wechat' && activeItem !== 'funnel' && activeItem !== 'ai-config' && activeItem !== 'knowledge-base' && activeItem !== 'products' && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
