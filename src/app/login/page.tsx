@@ -97,8 +97,8 @@ export default function LoginPage() {
                 <span className="text-white font-bold text-2xl">超AI</span>
               </div>
               <div>
-                <h1 className="text-white text-3xl font-bold">超级员工</h1>
-                <p className="text-white/70">AI超级员工智能营销生态系统</p>
+                <h1 className="text-white text-3xl font-bold">汇客</h1>
+                <p className="text-white/70">数智汇客智能营销生态系统</p>
               </div>
             </div>
 
@@ -109,7 +109,7 @@ export default function LoginPage() {
             </h2>
 
             <p className="text-white/80 text-xl mb-12 max-w-md leading-relaxed">
-              用一套超级员工取代10个人工团队，一键自动化，营销全搞定。
+              用一套汇客取代10个人工团队，一键自动化，营销全搞定。
             </p>
 
             <div className="flex items-center gap-8">
@@ -141,7 +141,7 @@ export default function LoginPage() {
             <div className="w-12 h-12 bg-gradient-to-br from-[#FF6B00] to-[#FF8C00] rounded-xl flex items-center justify-center">
               <span className="text-white font-bold">超AI</span>
             </div>
-            <span className="text-2xl font-bold tracking-tight">超级员工</span>
+            <span className="text-2xl font-bold tracking-tight">汇客</span>
           </div>
 
           <div className="bg-white rounded-3xl shadow-xl shadow-gray-200/50 p-10">

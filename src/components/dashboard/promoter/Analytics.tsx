@@ -162,10 +162,10 @@ export default function Analytics() {
     <motion.div variants={item} initial="hidden" animate="show" className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+        {/* <div>
           <h2 className="text-lg font-semibold">投放分析</h2>
           <p className="text-sm text-gray-500 mt-1">全面追踪内容表现，优化投放策略</p>
-        </div>
+        </div> */}
         <div className="flex items-center gap-3">
           {/* Time Range Selector */}
           <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-xl">

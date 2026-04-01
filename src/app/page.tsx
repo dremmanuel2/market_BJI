@@ -119,7 +119,7 @@ export default function HomePage() {
             <div className="w-10 h-10 bg-gradient-to-br from-[#FF6B00] to-[#FF8C00] rounded-xl flex items-center justify-center">
               <span className="text-white font-bold text-sm">超AI</span>
             </div>
-            <span className="text-xl font-bold tracking-tight">超级员工</span>
+            <span className="text-xl font-bold tracking-tight">汇客</span>
           </div>
           <div className="flex items-center gap-4">
             <button
@@ -151,13 +151,13 @@ export default function HomePage() {
             </motion.div>
 
             <motion.h1 variants={fadeInUp} className="text-5xl md:text-7xl font-bold tracking-tighter mb-6">
-              <span className="gradient-text">AI超级员工</span>
+              <span className="gradient-text">数智汇客</span>
               <br />
               <span className="text-3xl md:text-5xl text-gray-900/80">智能营销生态系统</span>
             </motion.h1>
 
             <motion.p variants={fadeInUp} className="text-xl text-gray-600 mb-10 max-w-[65ch] mx-auto leading-relaxed">
-              用一套超级员工取代10个人工团队，覆盖推广、获客、引流、转化全流程，
+              用一套汇客取代10个人工团队，覆盖推广、获客、引流、转化全流程，
               <br className="hidden md:block" />
               一键自动化，营销全搞定。
             </motion.p>
@@ -256,7 +256,7 @@ export default function HomePage() {
               角色化智能协作
             </motion.h2>
             <motion.p variants={fadeInUp} className="text-xl text-gray-600 max-w-[65ch] mx-auto">
-              每个角色既可独立运作，又能协同联动，真正实现用一套超级员工取代10个人工团队
+              每个角色既可独立运作，又能协同联动，真正实现用一套汇客取代10个人工团队
             </motion.p>
           </motion.div>
 
@@ -382,7 +382,7 @@ export default function HomePage() {
                 准备好提升营销效率了吗？
               </h2>
               <p className="text-white/80 text-xl mb-10 max-w-[65ch] mx-auto">
-                立即开始使用AI超级员工，一键自动化，营销全搞定
+                立即开始使用数智汇客，一键自动化，营销全搞定
               </p>
               <button
                 onClick={handleLoginClick}
@@ -404,7 +404,7 @@ export default function HomePage() {
               <div className="w-10 h-10 bg-gradient-to-br from-[#FF6B00] to-[#FF8C00] rounded-xl flex items-center justify-center">
                 <span className="text-white font-bold text-sm">超AI</span>
               </div>
-              <span className="text-lg font-bold tracking-tight">AI超级员工</span>
+              <span className="text-lg font-bold tracking-tight">数智汇客</span>
             </div>
             <p className="text-gray-500 text-sm">
               100%自主研发，持续迭代升级

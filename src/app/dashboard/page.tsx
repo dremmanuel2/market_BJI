@@ -39,6 +39,15 @@ import WechatAssistant from '@/components/dashboard/sales/WechatAssistant'
 import OrderManagement from '@/components/dashboard/sales/OrderManagement'
 import { KnowledgeBaseManagement, IntelligentQA } from '@/components/dashboard/knowledge/KnowledgeAdvisorModule'
 
+// Multimedia Components
+import SmartClipContent from '@/components/dashboard/multimedia/SmartClip'
+import MaterialsManagement from '@/components/dashboard/multimedia/MaterialsManagement'
+import ImageGenerationContent from '@/components/dashboard/multimedia/ImageGeneration'
+import DigitalHumanCloneContent from '@/components/dashboard/multimedia/DigitalHumanClone'
+import VideoGenerationContent from '@/components/dashboard/multimedia/VideoGeneration'
+import CopyRewriteContent from '@/components/dashboard/multimedia/CopyRewrite'
+import TaskSynthesisContent from '@/components/dashboard/multimedia/TaskSynthesis'
+
 // Competitor Analysis Mock Data
 const competitorData = [
   { id: 1, name: '美妆达人小雅', avatar: '👩‍🦰', platform: '抖音', followers: '328.5万', weeklyContent: 12, avgViews: '45.2万', engagementRate: '5.8%', trend: 'up', trendValue: '+12%', lastUpdate: '2小时前' },
@@ -294,7 +303,7 @@ const sampleScript = `【开场 - 5秒】
 【产品引入 - 15秒】
 画面：产品展示
 文案：但自从用了这款AI助手，一切都不一样了！
-配音：今天给大家分享一款我最近发现的神器——AI超级员工
+配音：今天给大家分享一款我最近发现的神器——数智汇客
 
 【功能展示 - 30秒】
 画面：功能演示
@@ -308,7 +317,7 @@ const sampleScript = `【开场 - 5秒】
 
 【结尾引导 - 15秒】
 画面：产品+二维码
-文案：点击下方链接，免费体验AI超级员工
+文案：点击下方链接，免费体验数智汇客
 配音：感兴趣的朋友赶紧试试吧，记得在评论区告诉我你的使用感受哦～`
 
 const sampleStoryboard = [
@@ -580,7 +589,7 @@ function DashboardContent() {
             <div className="w-10 h-10 bg-gradient-to-br from-[#FF6B00] to-[#FF8C00] rounded-xl flex items-center justify-center">
               <span className="text-white font-bold text-sm">超AI</span>
             </div>
-            <span className="text-lg font-bold tracking-tight">超级员工</span>
+            <span className="text-lg font-bold tracking-tight">汇客</span>
           </div>
           <button
             onClick={() => setMobileSidebarOpen(false)}
@@ -2515,6 +2524,41 @@ function DashboardContent() {
             <BatchReachModule />
           )}
 
+          {/* Smart Clip Module Content - 智能剪辑 */}
+          {(activeItem === 'smart-edit') && (
+            <SmartClipContent />
+          )}
+
+          {/* Digital Human Clone Module Content - 数字人克隆 */}
+          {(activeItem === 'digital-human') && (
+            <DigitalHumanCloneContent />
+          )}
+
+          {/* Materials Management Module Content - 素材管理 */}
+          {(activeItem === 'materials') && (
+            <MaterialsManagement />
+          )}
+
+          {/* Image Generation Module Content - 图片生成 */}
+          {(activeItem === 'image-gen') && (
+            <ImageGenerationContent />
+          )}
+
+          {/* Video Generation Module Content - 文生视频 */}
+          {(activeItem === 'sora') && (
+            <VideoGenerationContent />
+          )}
+
+          {/* Copy Rewrite Module Content - 文案仿写 */}
+          {(activeItem === 'ai-copywrite') && (
+            <CopyRewriteContent />
+          )}
+
+          {/* Task Synthesis Module Content - 任务合成 */}
+          {(activeItem === 'tasks') && (
+            <TaskSynthesisContent />
+          )}
+
           {/* DM Aggregation Module Content - 私信聚合 */}
           {(activeItem === 'dm-aggregation') && (
             <SalesCenterModule initialTab="dm-aggregation" />
@@ -2560,7 +2604,7 @@ function DashboardContent() {
             <WechatAssistant wechatType="enterprise" />
           )}
 
-          {activeItem && activeItem !== 'topics' && activeItem !== 'strategy' && activeItem !== 'scripts' && activeItem !== 'competitor' && activeItem !== 'account-binding' && activeItem !== 'publish' && activeItem !== 'scheduled-tasks' && activeItem !== 'poi' && activeItem !== 'analytics' && activeItem !== 'social-leads' && activeItem !== 'b2b-leads' && activeItem !== 'customer-assets' && activeItem !== 'batch-reach' && activeItem !== 'dm-aggregation' && activeItem !== 'wechat-assistant' && activeItem !== 'personal-wechat' && activeItem !== 'enterprise-wechat' && activeItem !== 'funnel' && activeItem !== 'ai-config' && activeItem !== 'knowledge-base' && activeItem !== 'products' && (
+          {activeItem && activeItem !== 'topics' && activeItem !== 'strategy' && activeItem !== 'scripts' && activeItem !== 'competitor' && activeItem !== 'account-binding' && activeItem !== 'publish' && activeItem !== 'scheduled-tasks' && activeItem !== 'poi' && activeItem !== 'analytics' && activeItem !== 'social-leads' && activeItem !== 'b2b-leads' && activeItem !== 'customer-assets' && activeItem !== 'batch-reach' && activeItem !== 'dm-aggregation' && activeItem !== 'wechat-assistant' && activeItem !== 'personal-wechat' && activeItem !== 'enterprise-wechat' && activeItem !== 'funnel' && activeItem !== 'ai-config' && activeItem !== 'knowledge-base' && activeItem !== 'products' && activeItem !== 'smart-edit' && activeItem !== 'materials' && activeItem !== 'digital-human' && activeItem !== 'image-gen' && activeItem !== 'sora' && activeItem !== 'ai-copywrite' && activeItem !== 'tasks' && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -2592,7 +2636,7 @@ function DashboardContent() {
 
         {/* Footer */}
         <footer className="h-12 px-6 flex items-center justify-between border-t border-gray-200 bg-white">
-          <span className="text-sm text-gray-500">AI超级员工 v1.0</span>
+          <span className="text-sm text-gray-500">数智汇客 v1.0</span>
           <div className="flex items-center gap-4">
             <button className="text-sm text-gray-500 hover:text-gray-700">帮助中心</button>
             <button className="text-sm text-gray-500 hover:text-gray-700">绑定教程</button>

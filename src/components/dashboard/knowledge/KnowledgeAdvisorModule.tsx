@@ -31,7 +31,7 @@ const initialKnowledgeBases: KnowledgeBase[] = [
     description: '产品介绍、功能说明、使用指南',
     createdAt: '2026-03-01',
     documents: [
-      { id: 1, name: 'AI超级员工产品介绍.pdf', parseStatus: '解析完成', createTime: '2026-03-30 14:30', fileSize: '2.3MB' },
+      { id: 1, name: '数智汇客产品介绍.pdf', parseStatus: '解析完成', createTime: '2026-03-30 14:30', fileSize: '2.3MB' },
       { id: 2, name: '智能剪辑功能使用指南.docx', parseStatus: '解析完成', createTime: '2026-03-29 10:20', fileSize: '1.8MB' },
       { id: 3, name: '数字人克隆操作手册.pdf', parseStatus: '解析中', createTime: '2026-03-28 16:45', fileSize: '3.5MB' },
     ]
@@ -540,7 +540,7 @@ export function IntelligentQA() {
   const [selectedModes, setSelectedModes] = useState<string[]>(['knowledge'])
   const [sourceExpanded, setSourceExpanded] = useState(true)
   const [chatHistory, setChatHistory] = useState<{q: string; a: string; time: string; isUser: boolean; sources?: {name: string; relevance: number}[]; modes?: string[]}[]>([
-    { q: 'AI超级员工有哪些核心功能？', a: 'AI超级员工包含六大核心角色：\n\n1. 内容策划官：热点追踪、选题规划、营销策略、脚本生成\n2. 多媒体制作人：智能剪辑、数字人克隆、文生视频\n3. 推广专员：多平台发布、定时任务、POI管理\n4. 市场情报官：公域获客、B2B获客、批量触达\n5. 销售中心：私信聚合、微助手、销售漏斗\n6. 知识顾问：知识库管理、智能问答\n\n覆盖推广→获客→引流→转化全流程。', time: '10:20', isUser: true, sources: [{name: '产品知识库', relevance: 98}, {name: '企业文档库', relevance: 85}], modes: ['knowledge'] },
+    { q: '数智汇客有哪些核心功能？', a: '数智汇客包含六大核心角色：\n\n1. 内容策划官：热点追踪、选题规划、营销策略、脚本生成\n2. 多媒体制作人：智能剪辑、数字人克隆、文生视频\n3. 推广专员：多平台发布、定时任务、POI管理\n4. 市场情报官：公域获客、B2B获客、批量触达\n5. 销售中心：私信聚合、微助手、销售漏斗\n6. 知识顾问：知识库管理、智能问答\n\n覆盖推广→获客→引流→转化全流程。', time: '10:20', isUser: true, sources: [{name: '产品知识库', relevance: 98}, {name: '企业文档库', relevance: 85}], modes: ['knowledge'] },
     { q: '智能剪辑功能有什么特点？', a: '智能剪辑的核心优势：\n\n• 批量化生产：一次生成几百上千个不重复原创视频\n• AI自动识别素材，智能剪辑拼接\n• 支持多轨道编辑（镜头1/2/3...）\n• 自定义时长、风格、特效\n• 工厂模式（批量）和组合模式（精细）双模式\n\n几分钟即可完成以往数小时的手动剪辑工作。', time: '10:22', isUser: false, sources: [{name: '产品知识库', relevance: 96}], modes: ['knowledge'] },
     { q: '数字人克隆需要准备什么？', a: '数字人克隆所需准备：\n\n1. 视频素材：5-10分钟正面半身真人视频\n2. 声音素材：建议同步录制声音样本\n3. 企业认证：需完成企业实名认证\n\n训练完成后自动生成专属数字人形象和音色，可替代真人出镜拍摄口播视频，无需背台词。', time: '10:25', isUser: true, sources: [{name: '产品知识库', relevance: 94}, {name: 'FAQ问答库', relevance: 88}], modes: ['knowledge', 'deep'] },
   ])
@@ -579,7 +579,7 @@ export function IntelligentQA() {
         const updated = [...prev]
         updated[updated.length - 1] = {
           ...updated[updated.length - 1],
-          a: '根据您的知识库，我为您找到了相关信息。AI超级员工的数字人克隆功能可以帮助您快速创建虚拟主播形象。具体流程是：1. 登录系统后进入"多媒体制作人"模块；2. 点击"数字人克隆"；3. 按照提示上传视频素材。建议使用5-10分钟的正面半身视频效果最佳。',
+          a: '根据您的知识库，我为您找到了相关信息。数智汇客的数字人克隆功能可以帮助您快速创建虚拟主播形象。具体流程是：1. 登录系统后进入"多媒体制作人"模块；2. 点击"数字人克隆"；3. 按照提示上传视频素材。建议使用5-10分钟的正面半身视频效果最佳。',
           sources: [{name: '产品知识库', relevance: 96}, {name: 'FAQ问答库', relevance: 89}]
         }
         return updated

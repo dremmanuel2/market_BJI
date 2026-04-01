@@ -71,7 +71,7 @@ export default function Sidebar() {
             <span className="text-white font-bold text-sm">超AI</span>
           </div>
           <div>
-            <span className="text-lg font-bold tracking-tight">超级员工</span>
+            <span className="text-lg font-bold tracking-tight">汇客</span>
             <p className="text-xs text-gray-500">智能营销生态系统</p>
           </div>
         </div>
