@@ -68,9 +68,7 @@ export default function PromoterLayout({
         {/* Logo */}
         <div className="p-6 border-b border-gray-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-[#3B82F6] to-[#60A5FA] rounded-xl flex items-center justify-center">
-              <span className="text-white font-bold text-sm">超AI</span>
-            </div>
+            <img src="/hui-logo.png" alt="Logo" className="w-10 h-10 object-contain" />
             <div>
               <span className="text-lg font-bold tracking-tight">汇客</span>
               <p className="text-xs text-gray-500">智能营销生态系统</p>

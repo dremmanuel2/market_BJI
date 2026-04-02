@@ -10,7 +10,11 @@ import {
   Check,
   Video,
   Filter,
-  MoreHorizontal
+  MoreHorizontal,
+  Disc,
+  Tv,
+  BookOpen,
+  Film
 } from 'lucide-react'
 
 const mockVideos = [
@@ -21,10 +25,10 @@ const mockVideos = [
 ]
 
 const platforms = [
-  { id: 'douyin', name: '抖音', icon: '🎵', selected: true },
-  { id: 'kuaishou', name: '快手', icon: '📺', selected: true },
-  { id: 'xiaohongshu', name: '小红书', icon: '📕', selected: false },
-  { id: 'weixinsp', name: '视频号', icon: '🎞️', selected: true }
+  { id: 'douyin', name: '抖音', icon: Disc, selected: true },
+  { id: 'kuaishou', name: '快手', icon: Tv, selected: true },
+  { id: 'xiaohongshu', name: '小红书', icon: BookOpen, selected: false },
+  { id: 'weixinsp', name: '视频号', icon: Film, selected: true }
 ]
 
 const publishHistory = [
@@ -57,7 +61,7 @@ export default function SmartPublish() {
     )
   }
 
-  const getPlatformIcon = (id: string) => platforms.find(p => p.id === id)?.icon || ''
+  const getPlatformIcon = (id: string) => platforms.find(p => p.id === id)?.icon
 
   return (
     <motion.div variants={item} initial="hidden" animate="show" className="space-y-6">
@@ -131,9 +135,10 @@ export default function SmartPublish() {
                     <p className="text-sm font-medium truncate">{item.title}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <div className="flex items-center gap-1">
-                        {item.platforms.map((pid) => (
-                          <span key={pid} className="text-sm">{getPlatformIcon(pid)}</span>
-                        ))}
+                        {item.platforms.map((pid) => {
+                          const Icon = getPlatformIcon(pid)
+                          return Icon ? <span key={pid} className="text-sm"><Icon className="w-4 h-4" /></span> : null
+                        })}
                       </div>
                       <span className="text-xs text-gray-400">·</span>
                       <span className="text-xs text-gray-500">{item.time}</span>
@@ -178,7 +183,7 @@ export default function SmartPublish() {
                   }`}>
                     {platform.selected && <Check className="w-3 h-3 text-white" />}
                   </div>
-                  <span className="text-lg">{platform.icon}</span>
+                  {(() => { const Icon = platform.icon; return <Icon className="w-5 h-5" />; })()}
                   <span className="text-sm font-medium">{platform.name}</span>
                 </div>
               ))}

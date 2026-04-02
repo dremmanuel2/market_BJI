@@ -116,9 +116,7 @@ export default function HomePage() {
       >
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-[#FF6B00] to-[#FF8C00] rounded-xl flex items-center justify-center">
-              <span className="text-white font-bold text-sm">超AI</span>
-            </div>
+            <img src="/hui-logo.png" alt="Logo" className="w-10 h-10 object-contain" />
             <span className="text-xl font-bold tracking-tight">汇客</span>
           </div>
           <div className="flex items-center gap-4">
@@ -157,7 +155,7 @@ export default function HomePage() {
             </motion.h1>
 
             <motion.p variants={fadeInUp} className="text-xl text-gray-600 mb-10 max-w-[65ch] mx-auto leading-relaxed">
-              用一套汇客取代10个人工团队，覆盖推广、获客、引流、转化全流程，
+              用一套多智能体取代传统个人工团队，覆盖推广、获客、引流、转化全流程，
               <br className="hidden md:block" />
               一键自动化，营销全搞定。
             </motion.p>
@@ -256,7 +254,7 @@ export default function HomePage() {
               角色化智能协作
             </motion.h2>
             <motion.p variants={fadeInUp} className="text-xl text-gray-600 max-w-[65ch] mx-auto">
-              每个角色既可独立运作，又能协同联动，真正实现用一套汇客取代10个人工团队
+              每个角色既可独立运作，又能协同联动，真正实现用一套多智能体取代传统人工团队
             </motion.p>
           </motion.div>
 
@@ -401,9 +399,7 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-[#FF6B00] to-[#FF8C00] rounded-xl flex items-center justify-center">
-                <span className="text-white font-bold text-sm">超AI</span>
-              </div>
+              <img src="/hui-logo.png" alt="Logo" className="w-10 h-10 object-contain" />
               <span className="text-lg font-bold tracking-tight">数智汇客</span>
             </div>
             <p className="text-gray-500 text-sm">

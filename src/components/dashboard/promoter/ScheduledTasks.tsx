@@ -14,7 +14,11 @@ import {
   CheckCircle,
   XCircle,
   RefreshCw,
-  Zap
+  Zap,
+  Disc,
+  Tv,
+  BookOpen,
+  Film
 } from 'lucide-react'
 
 type TaskStatus = 'pending' | 'running' | 'completed' | 'failed'
@@ -43,10 +47,10 @@ const mockTasks: ScheduledTask[] = [
 ]
 
 const platforms = [
-  { id: 'douyin', icon: '🎵' },
-  { id: 'kuaishou', icon: '📺' },
-  { id: 'xiaohongshu', icon: '📕' },
-  { id: 'weixinsp', icon: '🎞️' }
+  { id: 'douyin', icon: Disc },
+  { id: 'kuaishou', icon: Tv },
+  { id: 'xiaohongshu', icon: BookOpen },
+  { id: 'weixinsp', icon: Film }
 ]
 
 const frequencyLabels: Record<TaskFrequency, string> = {
@@ -188,7 +192,8 @@ export default function ScheduledTasks() {
                     <div className="flex items-center gap-1">
                       {task.platforms.map((pid) => {
                         const platform = platforms.find(p => p.id === pid)
-                        return <span key={pid} className="text-lg">{platform?.icon}</span>
+                        const Icon = platform?.icon
+                        return Icon ? <Icon key={pid} className="w-4 h-4" /> : null
                       })}
                     </div>
                   </td>

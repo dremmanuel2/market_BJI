@@ -22,7 +22,11 @@ import {
   Users,
   Clock,
   MoreHorizontal,
-  Star
+  Star,
+  Disc,
+  Tv,
+  BookOpen,
+  Film
 } from 'lucide-react'
 import {
   LineChart,
@@ -43,10 +47,10 @@ import {
 } from 'recharts'
 
 const platforms = [
-  { id: 'douyin', name: '抖音', icon: '🎵', color: '#FE2C55' },
-  { id: 'kuaishou', name: '快手', icon: '📺', color: '#10B981' },
-  { id: 'xiaohongshu', name: '小红书', icon: '📕', color: '#F43F5E' },
-  { id: 'weixinsp', name: '视频号', icon: '🎞️', color: '#06B6D4' }
+  { id: 'douyin', name: '抖音', icon: Disc, color: '#FE2C55' },
+  { id: 'kuaishou', name: '快手', icon: Tv, color: '#10B981' },
+  { id: 'xiaohongshu', name: '小红书', icon: BookOpen, color: '#F43F5E' },
+  { id: 'weixinsp', name: '视频号', icon: Film, color: '#06B6D4' }
 ]
 
 const timeRanges = ['今日', '近7天', '近30天', '本季度']
@@ -338,7 +342,7 @@ export default function Analytics() {
                   selectedPlatform === p.id ? 'bg-[#3B82F6] text-white' : 'text-gray-600 hover:bg-gray-100'
                 }`}
               >
-                <span>{p.icon}</span>
+                {(() => { const Icon = p.icon; return <Icon className="w-4 h-4" />; })()}
                 {p.name}
               </button>
             ))}
@@ -378,7 +382,7 @@ export default function Analytics() {
                     </td>
                     <td className="py-4 px-4">
                       <div className="flex items-center gap-2">
-                        <span>{platform?.icon}</span>
+                        {platform?.icon && (() => { const Icon = platform.icon; return <Icon className="w-4 h-4" />; })()}
                         <span className="text-sm text-gray-600">{platform?.name}</span>
                       </div>
                     </td>

@@ -13,15 +13,20 @@ import {
   Smartphone,
   Monitor,
   Users,
-  Calendar
+  Calendar,
+  Disc,
+  Tv,
+  BookOpen,
+  Film,
+  FileText
 } from 'lucide-react'
 
 const platforms = [
-  { id: 'douyin', name: '抖音', color: '#3B82F6', icon: '🎵' },
-  { id: 'kuaishou', name: '快手', color: '#10B981', icon: '📺' },
-  { id: 'xiaohongshu', name: '小红书', color: '#F43F5E', icon: '📕' },
-  { id: 'weixinsp', name: '视频号', color: '#06B6D4', icon: '🎞️' },
-  { id: 'weibo', name: '微博', color: '#F97316', icon: '📝' }
+  { id: 'douyin', name: '抖音', color: '#3B82F6', icon: Disc },
+  { id: 'kuaishou', name: '快手', color: '#10B981', icon: Tv },
+  { id: 'xiaohongshu', name: '小红书', color: '#F43F5E', icon: BookOpen },
+  { id: 'weixinsp', name: '视频号', color: '#06B6D4', icon: Film },
+  { id: 'weibo', name: '微博', color: '#F97316', icon: FileText }
 ]
 
 const accounts = [
@@ -105,7 +110,7 @@ export default function AccountBinding() {
                   : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
               }`}
             >
-              <span>{platform.icon}</span>
+              {(() => { const Icon = platform.icon; return <Icon className="w-4 h-4" />; })()}
               {platform.name}
             </button>
           ))}
@@ -136,10 +141,10 @@ export default function AccountBinding() {
                     <td className="py-4 px-6">
                       <div className="flex items-center gap-3">
                         <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center text-lg"
+                          className="w-10 h-10 rounded-xl flex items-center justify-center"
                           style={{ backgroundColor: `${platform?.color}15` }}
                         >
-                          {platform?.icon}
+                          {platform?.icon && (() => { const Icon = platform.icon; return <Icon className="w-5 h-5" style={{ color: platform.color }} />; })()}
                         </div>
                         <div>
                           <p className="font-medium text-sm">{account.name}</p>

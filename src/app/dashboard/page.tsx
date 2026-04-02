@@ -139,7 +139,7 @@ const modulesData: Record<string, any> = {
       { id: 'image-gen', title: '图片生成', icon: Image },
       { id: 'sora', title: '文生视频', icon: Play },
       { id: 'ai-copywrite', title: '文案仿写', icon: Edit3 },
-      { id: 'tasks', title: '合成任务', icon: Clock3 }
+      // { id: 'tasks', title: '合成任务', icon: Clock3 }
     ]
   },
   promoter: {
@@ -152,7 +152,7 @@ const modulesData: Record<string, any> = {
       { id: 'publish', title: '智能发布', icon: Upload },
       { id: 'scheduled-tasks', title: '定时任务', icon: Clock },
       { id: 'poi', title: 'POI管理', icon: MapPin },
-      { id: 'analytics', title: '投放分析', icon: PieChart }
+      { id: 'analytics', title: '投放分析', icon: PieChartIcon }
     ]
   },
   business: {
@@ -193,17 +193,17 @@ const modulesData: Record<string, any> = {
       { id: 'products', title: '智能问答', icon: Cpu }
     ]
   },
-  infrastructure: {
-    title: '基础设施',
-    icon: Settings,
-    color: '#6B7280',
-    lightColor: '#F9FAFB',
-    items: [
-      { id: 'workflow', title: '工作流自动化', icon: Workflow },
-      { id: 'account-assign', title: '账号分配', icon: UserCog },
-      { id: 'task-center', title: '任务中心', icon: ListTodo }
-    ]
-  }
+// infrastructure: {
+//   title: '基础设施',
+//   icon: Settings,
+//   color: '#6B7280',
+//   lightColor: '#F9FAFB',
+//   items: [
+//     { id: 'workflow', title: '工作流自动化', icon: Workflow },
+//     { id: 'account-assign', title: '账号分配', icon: UserCog },
+//     { id: 'task-center', title: '任务中心', icon: ListTodo }
+//   ]
+// }
 }
 
 type ModuleId = keyof typeof modulesData
@@ -548,8 +548,9 @@ function DashboardContent() {
 
   // Module navigation handler
   const handleModuleClick = (moduleId: ModuleId) => {
-    setExpandedModule(expandedModule === moduleId ? null : moduleId)
-    setActiveItem('')
+    setExpandedModule(moduleId)
+    const firstItem = modulesData[moduleId]?.items?.[0]?.id
+    setActiveItem(firstItem || '')
   }
 
   // Item selection handler
@@ -580,15 +581,13 @@ function DashboardContent() {
       {/* Sidebar */}
       <motion.aside
         initial={{ x: -280 }}
-        animate={{ x: mobileSidebarOpen || sidebarOpen ? 0 : -280 }}
-        className="fixed lg:static inset-y-0 left-0 z-50 w-[280px] bg-white border-r border-gray-200 flex flex-col lg:translate-x-0"
+        animate={{ x: mobileSidebarOpen ? 0 : sidebarOpen ? 0 : -280 }}
+        className="fixed lg:absolute inset-y-0 left-0 z-50 w-[280px] bg-white border-r border-gray-200 flex flex-col lg:translate-x-0"
       >
         {/* Logo */}
         <div className="h-16 px-6 flex items-center justify-between border-b border-gray-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-[#FF6B00] to-[#FF8C00] rounded-xl flex items-center justify-center">
-              <span className="text-white font-bold text-sm">超AI</span>
-            </div>
+            <img src="/hui-logo.png" alt="Logo" className="w-10 h-10 object-contain" />
             <span className="text-lg font-bold tracking-tight">汇客</span>
           </div>
           <button
@@ -601,15 +600,6 @@ function DashboardContent() {
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-4 px-3">
-          {/* Dashboard Link */}
-          <button
-            onClick={() => router.push('/')}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-2 hover:bg-gray-50 transition-colors"
-          >
-            <Home className="w-5 h-5 text-gray-500" />
-            <span className="font-medium text-gray-700">首页</span>
-          </button>
-
           {/* Module Navigation */}
           <div className="space-y-1">
             {Object.entries(modulesData).map(([moduleId, module]) => {
@@ -690,7 +680,7 @@ function DashboardContent() {
       </motion.aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${sidebarOpen ? 'lg:ml-[280px]' : ''}`}>
         {/* Top Bar */}
         <header className="h-16 bg-white border-b border-gray-200 px-4 lg:px-6 flex items-center justify-between gap-4">
           {/* Mobile Menu Button */}
@@ -725,6 +715,13 @@ function DashboardContent() {
 
           {/* Right Actions */}
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => router.push('/')}
+              className="px-4 py-2 rounded-xl hover:bg-gray-100 text-gray-700 font-medium transition-colors flex items-center gap-2"
+            >
+              <Home className="w-5 h-5" />
+              {/* <span>首页</span> */}
+            </button>
             <button className="p-2.5 rounded-xl hover:bg-gray-100 relative">
               <Bell className="w-5 h-5 text-gray-600" />
               <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
@@ -766,7 +763,7 @@ function DashboardContent() {
               </div>
 
               {/* Quick Actions - Shown for all pages except workbench */}
-              {activeItem !== 'workbench' && (
+              {/* {activeItem !== 'workbench' && (
                 <motion.div
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -789,7 +786,7 @@ function DashboardContent() {
                     </button>
                   ))}
                 </motion.div>
-              )}
+              )} */}
             </div>
           </motion.div>
 
