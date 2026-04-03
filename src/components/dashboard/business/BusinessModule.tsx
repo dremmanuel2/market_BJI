@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Video, Radio, BarChart3, Users, Target, MessageSquare,
@@ -9,13 +10,15 @@ import {
   CheckCircle2, Clock, AlertCircle, TrendingUp, Plus,
   ChevronRight, User, UsersRound, Globe, Building2, Database,
   Tag, SendHorizontal, FileText, MapPin, Phone, Mail,
-  Copy, EyeOff, PlayCircle, ExternalLink, Clock3
+  Copy, EyeOff, PlayCircle, ExternalLink, Clock3, X,
+  ChevronDown, Check, Loader2
 } from 'lucide-react'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, FunnelChart, Funnel,
   LabelList
 } from 'recharts'
+import { xhsCollection, tokenStorage, XHSCollectionTask } from '@/lib/api'
 
 // ============= Types =============
 type AcquisitionTab = 'short-video' | 'live' | 'overview'
@@ -25,12 +28,12 @@ interface Customer {
   name: string
   platform: string
   source: string
-  intention: '高意向' | '中意向' | '低意向'
-  tags: string[]
+  title: string
+  link: string
+  comment: string
   time: string
   avatar: string
   phone?: string
-  status: '待联系' | '已联系' | '意向客户' | '已成交'
 }
 
 interface LiveRoom {
@@ -42,18 +45,7 @@ interface LiveRoom {
   intentionUsers: number
   status: '进行中' | '已结束'
   coverUrl?: string
-}
-
-interface TaskRecord {
-  id: number
-  name: string
-  platform: string
-  keyword: string
-  comments: number
-  intentUsers: number
-  status: '采集中' | '已完成' | '已暂停'
-  efficiency: string
-  createdAt: string
+  description?: string
 }
 
 // ============= Mock Data =============
@@ -90,25 +82,19 @@ const intentionLevelData = [
 ]
 
 const customerListData: Customer[] = [
-  { id: 1, name: '张女士', platform: '抖音', source: '短视频评论', intention: '高意向', tags: ['美妆', '护肤'], time: '2分钟前', avatar: '张', phone: '138****5678', status: '待联系' },
-  { id: 2, name: '李先生', platform: '抖音', source: '直播间弹幕', intention: '中意向', tags: ['数码', '手机'], time: '5分钟前', avatar: '李', phone: '139****1234', status: '已联系' },
-  { id: 3, name: '王小姐', platform: '快手', source: '关键词搜索', intention: '高意向', tags: ['服装', '搭配'], time: '10分钟前', avatar: '王', status: '意向客户' },
-  { id: 4, name: '赵先生', platform: '抖音', source: '关注同行', intention: '低意向', tags: ['家电'], time: '15分钟前', avatar: '赵', status: '已联系' },
-  { id: 5, name: '刘女士', platform: '小红书', source: '短视频评论', intention: '中意向', tags: ['母婴', '育儿'], time: '20分钟前', avatar: '刘', status: '待联系' },
-  { id: 6, name: '陈先生', platform: '微博', source: '短视频评论', intention: '高意向', tags: ['旅游', '摄影'], time: '25分钟前', avatar: '陈', status: '意向客户' },
+  { id: 1, name: '张女士', platform: '抖音', source: '短视频评论', title: '这款AI化妆镜真的太绝了！', link: 'https://douyin.com/video/7321456789', comment: '求链接！看起来很好用', time: '2分钟前', avatar: '张', phone: '138****5678' },
+  { id: 2, name: '李先生', platform: '抖音', source: '直播间弹幕', title: '华为Mate60 Pro深度测评', link: 'https://douyin.com/video/7320987654', comment: '续航怎么样？', time: '5分钟前', avatar: '李', phone: '139****1234' },
+  { id: 3, name: '王小姐', platform: '快手', source: '关键词搜索', title: '2024春季穿搭分享', link: 'https://kuaishou.com/video/9876543210', comment: '喜欢这套搭配', time: '10分钟前', avatar: '王' },
+  { id: 4, name: '赵先生', platform: '抖音', source: '关注同行', title: '智能家居设备选购指南', link: 'https://douyin.com/video/7321111222', comment: '准备入手，有推荐吗', time: '15分钟前', avatar: '赵', phone: '136****3456' },
+  { id: 5, name: '刘女士', platform: '小红书', source: '短视频评论', title: '宝宝辅食做法大全', link: 'https://xiaohongshu.com/note/6543210987', comment: '收藏了！明天试试', time: '20分钟前', avatar: '刘', phone: '135****7890' },
+  { id: 6, name: '陈先生', platform: '微博', source: '短视频评论', title: '西藏自驾游攻略', link: 'https://weibo.com/video/3456789012', comment: '风景太美了！', time: '25分钟前', avatar: '陈' },
 ]
 
 const liveListData: LiveRoom[] = [
-  { id: 1, streamer: '美妆达人小雅', platform: '抖音', audience: 12580, comments: 896, intentionUsers: 42, status: '进行中' },
-  { id: 2, streamer: '数码测评狮', platform: '抖音', audience: 8920, comments: 562, intentionUsers: 28, status: '进行中' },
-  { id: 3, streamer: '时尚搭配师', platform: '快手', audience: 15800, comments: 1240, intentionUsers: 65, status: '已结束' },
-  { id: 4, streamer: '美食探店王', platform: '小红书', audience: 6500, comments: 420, intentionUsers: 35, status: '进行中' },
-]
-
-const taskRecords: TaskRecord[] = [
-  { id: 1, name: 'AI营销短视频采集', platform: '抖音', keyword: 'AI营销', comments: 1234, intentUsers: 89, status: '采集中', efficiency: '78%', createdAt: '2026-03-30' },
-  { id: 2, name: '智能获客帖子采集', platform: '微博', keyword: '智能获客', comments: 856, intentUsers: 56, status: '已完成', efficiency: '92%', createdAt: '2026-03-29' },
-  { id: 3, name: '私域引流笔记采集', platform: '小红书', keyword: '私域引流', comments: 2341, intentUsers: 167, status: '采集中', efficiency: '65%', createdAt: '2026-03-30' },
+  { id: 1, streamer: '美妆达人小雅', platform: '抖音', audience: 12580, comments: 896, intentionUsers: 42, status: '进行中', description: '专注美妆护肤种草，分享平价好物与护肤心得，粉丝粘性高，互动活跃' },
+  { id: 2, streamer: '数码测评狮', platform: '抖音', audience: 8920, comments: 562, intentionUsers: 28, status: '进行中', description: '数码产品深度测评，覆盖手机、电脑、耳机等品类，观众购买意向强' },
+  { id: 3, streamer: '时尚搭配师', platform: '快手', audience: 15800, comments: 1240, intentionUsers: 65, status: '已结束', description: '每日穿搭分享，涵盖职场、约会、休闲等多场景，粉丝以年轻女性为主' },
+  { id: 4, streamer: '美食探店王', platform: '小红书', audience: 6500, comments: 420, intentionUsers: 35, status: '进行中', description: '城市美食探店推荐，覆盖高性价比餐厅与网红打卡地，带有明显地域标签' },
 ]
 
 // ============= Sub Components =============
@@ -148,40 +134,6 @@ function StatCard({ label, value, icon: Icon, color, trend, delay = 0 }: {
   )
 }
 
-// Intention Badge Component
-function IntentionBadge({ intention }: { intention: Customer['intention'] }) {
-  const config = {
-    '高意向': { bg: 'bg-emerald-50', text: 'text-emerald-600', dot: 'bg-emerald-500' },
-    '中意向': { bg: 'bg-blue-50', text: 'text-blue-600', dot: 'bg-blue-500' },
-    '低意向': { bg: 'bg-amber-50', text: 'text-amber-600', dot: 'bg-amber-500' },
-  }
-  const { bg, text, dot } = config[intention]
-
-  return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${bg} ${text}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
-      {intention}
-    </span>
-  )
-}
-
-// Status Badge Component
-function StatusBadge({ status }: { status: Customer['status'] }) {
-  const config = {
-    '待联系': { bg: 'bg-gray-100', text: 'text-gray-600' },
-    '已联系': { bg: 'bg-blue-100', text: 'text-blue-600' },
-    '意向客户': { bg: 'bg-emerald-100', text: 'text-emerald-600' },
-    '已成交': { bg: 'bg-purple-100', text: 'text-purple-600' },
-  }
-  const { bg, text } = config[status]
-
-  return (
-    <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${bg} ${text}`}>
-      {status}
-    </span>
-  )
-}
-
 // Platform Badge Component
 function PlatformBadge({ platform }: { platform: string }) {
   const config: Record<string, { bg: string, text: string }> = {
@@ -199,11 +151,79 @@ function PlatformBadge({ platform }: { platform: string }) {
   )
 }
 
+// Platform multi-select dropdown
+function PlatformMultiSelect({ selected, onChange }: { selected: string[], onChange: (v: string[]) => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  const platforms = ['抖音', '快手', '小红书', '视频号']
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [])
+
+  const toggle = (p: string) => {
+    if (selected.includes(p)) {
+      onChange(selected.filter(s => s !== p))
+    } else {
+      onChange([...selected, p])
+    }
+  }
+
+  const allSelected = selected.length === platforms.length
+  const label = allSelected ? '全部平台' : selected.length === 0 ? '选择平台' : selected.join('、')
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen(!open)}
+        className="h-[46px] px-4 rounded-xl border border-gray-200 bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors flex items-center gap-2 min-w-[140px]"
+      >
+        <span>{label}</span>
+        <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            className="absolute top-full left-0 mt-2 w-48 bg-white rounded-xl border border-gray-100 shadow-lg z-50 overflow-hidden"
+          >
+            {platforms.map((p) => (
+              <button
+                key={p}
+                onClick={() => toggle(p)}
+                className="w-full px-4 py-2.5 text-left text-sm hover:bg-gray-50 flex items-center justify-between transition-colors"
+              >
+                <span>{p}</span>
+                <div className={`w-4 h-4 rounded border flex items-center justify-center ${selected.includes(p) ? 'bg-emerald-500 border-emerald-500' : 'border-gray-300'}`}>
+                  {selected.includes(p) && <Check className="w-3 h-3 text-white" />}
+                </div>
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
 // ============= Tab 1: 短视频获客 =============
 function ShortVideoAcquisition() {
+  const router = useRouter()
   const [keyword, setKeyword] = useState('')
   const [selectedCustomers, setSelectedCustomers] = useState<number[]>([])
   const [searchFocused, setSearchFocused] = useState(false)
+  const [showContactPopup, setShowContactPopup] = useState<number | null>(null)
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['抖音', '快手', '小红书', '视频号'])
+  const [collecting, setCollecting] = useState(false)
+  const [collectError, setCollectError] = useState<string | null>(null)
+  const [collectionTasks, setCollectionTasks] = useState<XHSCollectionTask[]>([])
 
   const toggleCustomer = (id: number) => {
     setSelectedCustomers(prev =>
@@ -219,75 +239,62 @@ function ShortVideoAcquisition() {
     }
   }
 
+  const handleStartCollection = async () => {
+    if (!keyword.trim()) return
+
+    const token = tokenStorage.get()
+    if (!token) {
+      setCollectError('请先登录')
+      return
+    }
+
+    setCollecting(true)
+    setCollectError(null)
+    try {
+      const newTask = await xhsCollection.createTask(token, {
+        keyword: keyword.trim(),
+        sort: 'general',
+        note_type: '_0',
+      })
+      // 添加新任务到任务列表顶部
+      setCollectionTasks(prev => [newTask, ...prev])
+      setKeyword('')
+    } catch (err: any) {
+      console.error('创建采集任务失败:', err)
+      setCollectError(err?.message || '创建采集任务失败')
+    } finally {
+      setCollecting(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
-      {/* Search & Filter Bar */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-white rounded-2xl p-5 border border-gray-100"
-      >
-        <div className="flex flex-col lg:flex-row gap-4">
-          <div className="flex-1 relative">
-            <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 transition-colors ${searchFocused ? 'text-emerald-500' : 'text-gray-400'}`} />
-            <input
-              type="text"
-              placeholder="输入关键词搜索短视频/帖子、评论、用户..."
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-              className={`w-full pl-12 pr-4 py-3 rounded-xl border transition-all outline-none ${
-                searchFocused
-                  ? 'border-emerald-500 ring-2 ring-emerald-500/10'
-                  : 'border-gray-200 hover:border-gray-300'
-              }`}
-            />
-          </div>
-          <div className="flex gap-3">
-            <button className="px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center gap-2">
-              <Search className="w-4 h-4" />
-              开始采集
-            </button>
-            <button className="px-5 py-3 rounded-xl border border-gray-200 text-gray-700 font-medium hover:bg-gray-50 transition-colors flex items-center gap-2">
-              <Filter className="w-4 h-4" />
-              筛选条件
-            </button>
-          </div>
-        </div>
-
-        {/* Quick Filters */}
-        <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-gray-100">
-          <span className="text-sm text-gray-500 flex items-center">快速筛选:</span>
-          {['高意向用户', '已联系', '未联系', '最近3天', '有手机号'].map((filter) => (
-            <button
-              key={filter}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-600 hover:bg-emerald-100 hover:text-emerald-600 transition-colors"
-            >
-              {filter}
-            </button>
-          ))}
-        </div>
-      </motion.div>
-
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="采集任务" value="12" icon={Video} color="#10B981" trend="+3" delay={0} />
         <StatCard label="采集用户" value="2,847" icon={Users} color="#3B82F6" trend="+128" delay={0.1} />
-        <StatCard label="高意向客户" value="486" icon={Target} color="#F59E0B" trend="+42" delay={0.2} />
-        <StatCard label="已触达" value="1,234" icon={MessageSquare} color="#8B5CF6" trend="+89" delay={0.3} />
+        <StatCard label="新增采集" value="486" icon={Target} color="#F59E0B" trend="+42" delay={0.2} />
+        <StatCard label="待处理" value="1,234" icon={Clock} color="#8B5CF6" trend="+89" delay={0.3} />
       </div>
 
       {/* Main Content */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Customer List */}
+        {/* Customer List - Left Side */}
         <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 overflow-hidden">
-          <div className="p-5 border-b border-gray-100 flex items-center justify-between">
+          <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-3">
               <h3 className="font-semibold text-gray-900">采集结果列表</h3>
+              <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-600">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                实时推送
+              </span>
               <span className="text-sm text-gray-500">共 {customerListData.length} 条</span>
             </div>
             <div className="flex gap-2">
+              <button className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2">
+                <Filter className="w-4 h-4" />
+                结果筛选
+              </button>
               <button className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2">
                 <Download className="w-4 h-4" />
                 导出
@@ -306,7 +313,7 @@ function ShortVideoAcquisition() {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-5 py-3 text-left">
+                  <th className="px-4 py-3 text-left">
                     <input
                       type="checkbox"
                       checked={selectedCustomers.length === customerListData.length}
@@ -314,12 +321,12 @@ function ShortVideoAcquisition() {
                       className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
                     />
                   </th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">用户信息</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">来源</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">意向度</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">标签</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">用户信息</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">来源</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">标题</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">原文评论</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">采集时间</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -331,7 +338,7 @@ function ShortVideoAcquisition() {
                     transition={{ delay: index * 0.05 }}
                     className="hover:bg-gray-50 transition-colors"
                   >
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3">
                       <input
                         type="checkbox"
                         checked={selectedCustomers.includes(customer.id)}
@@ -339,54 +346,55 @@ function ShortVideoAcquisition() {
                         className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
                       />
                     </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center font-medium text-sm">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center font-medium text-xs">
                           {customer.avatar}
                         </div>
-                        <div>
-                          <div className="font-medium text-gray-900">{customer.name}</div>
-                          <div className="text-xs text-gray-500 flex items-center gap-1">
-                            <PlatformBadge platform={customer.platform} />
-                          </div>
+                        <div className="min-w-0">
+                          <div className="font-medium text-gray-900 text-sm truncate max-w-[100px]">{customer.name}</div>
+                          <PlatformBadge platform={customer.platform} />
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-4">
-                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                    <td className="px-4 py-3">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 whitespace-nowrap">
                         {customer.source}
                       </span>
                     </td>
-                    <td className="px-5 py-4">
-                      <IntentionBadge intention={customer.intention} />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex gap-1 flex-wrap">
-                        {customer.tags.slice(0, 2).map((tag) => (
-                          <span key={tag} className="px-2 py-0.5 rounded text-xs bg-purple-50 text-purple-600">
-                            {tag}
-                          </span>
-                        ))}
-                        {customer.tags.length > 2 && (
-                          <span className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-500">
-                            +{customer.tags.length - 2}
-                          </span>
-                        )}
+                    <td className="px-4 py-3">
+                      <div className="text-sm text-gray-900 max-w-[200px] truncate" title={customer.title}>
+                        {customer.title}
                       </div>
                     </td>
-                    <td className="px-5 py-4">
-                      <StatusBadge status={customer.status} />
+                    <td className="px-4 py-3">
+                      <div className="text-sm text-gray-600 max-w-[240px] truncate" title={customer.comment}>
+                        {customer.comment}
+                      </div>
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="text-sm text-gray-500">{customer.time}</span>
+                    </td>
+                    <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
-                        <button className="p-2 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600" title="发私信">
+                        <a
+                          href={customer.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
+                          title="查看原文"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                        <button
+                          onClick={() => setShowContactPopup(customer.id)}
+                          className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
+                          title="联系方式"
+                        >
+                          <Phone className="w-4 h-4" />
+                        </button>
+                        <button className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600" title="发私信">
                           <MessageSquare className="w-4 h-4" />
-                        </button>
-                        <button className="p-2 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600" title="加微信">
-                          <UserPlus className="w-4 h-4" />
-                        </button>
-                        <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600" title="更多">
-                          <MoreHorizontal className="w-4 h-4" />
                         </button>
                       </div>
                     </td>
@@ -395,86 +403,205 @@ function ShortVideoAcquisition() {
               </tbody>
             </table>
           </div>
+
+          {/* Contact Popup */}
+          <AnimatePresence>
+            {showContactPopup !== null && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+                onClick={() => setShowContactPopup(null)}
+              >
+                <motion.div
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.9, opacity: 0 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="bg-white rounded-2xl p-6 w-full max-w-sm mx-4"
+                >
+                  {(() => {
+                    const customer = customerListData.find(c => c.id === showContactPopup)
+                    if (!customer) return null
+                    return (
+                      <>
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center font-medium">
+                              {customer.avatar}
+                            </div>
+                            <div>
+                              <div className="font-medium text-gray-900">{customer.name}</div>
+                              <div className="text-xs text-gray-500">{customer.platform}</div>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => setShowContactPopup(null)}
+                            className="p-2 rounded-lg hover:bg-gray-100 text-gray-400"
+                          >
+                            <X className="w-5 h-5" />
+                          </button>
+                        </div>
+                        <div className="space-y-3">
+                          <div className="p-3 bg-gray-50 rounded-xl">
+                            <div className="text-xs text-gray-500 mb-1">手机号码</div>
+                            <div className="flex items-center justify-between">
+                              <span className="font-medium text-gray-900">{customer.phone || '暂无'}</span>
+                              {customer.phone && (
+                                <button className="p-1.5 rounded-lg hover:bg-gray-200 text-gray-500">
+                                  <Copy className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex gap-2">
+                            <button className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-sm font-medium flex items-center justify-center gap-2">
+                              <MessageSquare className="w-4 h-4" />
+                              发私信
+                            </button>
+                            <button className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium flex items-center justify-center gap-2">
+                              <UserPlus className="w-4 h-4" />
+                              加微信
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )
+                  })()}
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
-        {/* Sidebar - Task List & Quick Actions */}
-        <div className="space-y-6">
-          {/* Task Summary */}
+        {/* Collection Task Card - Right Side */}
+        <div className="col-span-1 space-y-4">
+          {/* Collection Configuration */}
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-white rounded-2xl p-4 border border-gray-100"
+          >
+            <div className="flex flex-col gap-3">
+              <div className="relative">
+                <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${searchFocused ? 'text-emerald-500' : 'text-gray-400'}`} />
+                <input
+                  type="text"
+                  placeholder="输入关键词..."
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                  className={`w-full pl-9 pr-3 py-2 rounded-lg border transition-all outline-none text-sm ${
+                    searchFocused
+                      ? 'border-emerald-500 ring-2 ring-emerald-500/10'
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                />
+              </div>
+              <div className="flex gap-2 items-center">
+                <PlatformMultiSelect selected={selectedPlatforms} onChange={setSelectedPlatforms} />
+                <button
+                  onClick={handleStartCollection}
+                  disabled={!keyword.trim() || collecting}
+                  className="flex-1 px-3 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {collecting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      采集中...
+                    </>
+                  ) : (
+                    <>
+                      <Search className="w-4 h-4" />
+                      开始采集
+                    </>
+                  )}
+                </button>
+              </div>
+              {collectError && (
+                <p className="text-xs text-red-500 mt-1">{collectError}</p>
+              )}
+            </div>
+          </motion.div>
+
+          {/* Task List */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
             className="bg-white rounded-2xl border border-gray-100 p-5"
           >
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-                  <FileText className="w-4 h-4 text-white" />
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+                  <FileText className="w-5 h-5 text-white" />
                 </div>
-                <h3 className="font-semibold text-gray-900">采集任务</h3>
+                <div>
+                  <h3 className="font-semibold text-gray-900">采集任务</h3>
+                  <p className="text-xs text-gray-500">多平台采集任务实时监控</p>
+                </div>
               </div>
-              <button className="w-7 h-7 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors">
-                <Plus className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-medium hover:bg-emerald-100 transition-colors flex items-center gap-1">
+                  <Plus className="w-3 h-3" />
+                  新建
+                </button>
+                <button className="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-medium hover:bg-red-100 transition-colors flex items-center gap-1">
+                  <Pause className="w-3 h-3" />
+                  停止
+                </button>
+              </div>
             </div>
 
+            {/* Multi-platform Task Grid */}
             <div className="space-y-3">
-              {taskRecords.map((task) => (
-                <div key={task.id} className="p-3 rounded-xl bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer group">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <PlatformBadge platform={task.platform} />
-                      <span className="text-sm font-medium text-gray-900">{task.keyword}</span>
+              {collectionTasks.length === 0 ? (
+                <p className="text-sm text-gray-400 text-center py-4">暂无采集任务</p>
+              ) : (
+                collectionTasks.map((task) => (
+                  <div key={task.id} className="p-3 rounded-xl border border-gray-100 hover:border-emerald-200 hover:shadow-sm transition-all cursor-pointer">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <PlatformBadge platform="小红书" />
+                        <span className="text-sm font-medium text-gray-900">{task.keyword}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-xs whitespace-nowrap ${
+                          task.status === 'RUNNING' || task.status === 'PENDING' ? 'bg-blue-100 text-blue-600 animate-pulse' :
+                          task.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-600' :
+                          task.status === 'FAILED' ? 'bg-red-100 text-red-600' :
+                          'bg-gray-100 text-gray-600'
+                        }`}>
+                          {task.status === 'RUNNING' ? '采集中' :
+                           task.status === 'PENDING' ? '等待中' :
+                           task.status === 'COMPLETED' ? '已完成' :
+                           task.status === 'FAILED' ? '失败' : task.status}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button className="px-2 py-1 rounded-lg bg-gray-50 text-gray-700 text-xs font-medium hover:bg-gray-100 transition-colors flex items-center gap-1">
+                          <Play className="w-3 h-3" />
+                          {task.status === 'RUNNING' || task.status === 'PENDING' ? '暂停' : '启动'}
+                        </button>
+                        <button className="px-2 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-medium hover:bg-red-100 transition-colors flex items-center gap-1">
+                          <Pause className="w-3 h-3" />
+                          停止
+                        </button>
+                      </div>
                     </div>
-                    <span className={`px-2 py-0.5 rounded-full text-xs ${
-                      task.status === '采集中' ? 'bg-blue-100 text-blue-600' :
-                      task.status === '已完成' ? 'bg-emerald-100 text-emerald-600' :
-                      'bg-gray-100 text-gray-600'
-                    }`}>
-                      {task.status}
-                    </span>
+                    <div className="flex items-center gap-3 mt-2 text-xs text-gray-500 whitespace-nowrap">
+                      <span><span className="text-gray-700 font-medium">{task.collected_comments}</span> 评论</span>
+                      <span><span className="text-emerald-600 font-medium">{task.collected_notes}</span> 笔记</span>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-gray-500">
-                    <span>评论: {task.comments}</span>
-                    <span>意向: {task.intentUsers}</span>
-                    <span className="text-emerald-600 font-medium">效率: {task.efficiency}</span>
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
-            <button className="w-full mt-4 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
+            <button className="w-full mt-4 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
               查看全部任务
               <ChevronRight className="w-4 h-4" />
             </button>
-          </motion.div>
-
-          {/* Quick Actions */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-            className="bg-white rounded-2xl border border-gray-100 p-5"
-          >
-            <h3 className="font-semibold text-gray-900 mb-4">快捷操作</h3>
-            <div className="grid grid-cols-2 gap-3">
-              <button className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">
-                <Search className="w-4 h-4" />
-                <span className="text-sm font-medium">关键词搜索</span>
-              </button>
-              <button className="flex items-center gap-2 p-3 rounded-xl bg-purple-50 text-purple-700 hover:bg-purple-100 transition-colors">
-                <Play className="w-4 h-4" />
-                <span className="text-sm font-medium">监控直播</span>
-              </button>
-              <button className="flex items-center gap-2 p-3 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors">
-                <Filter className="w-4 h-4" />
-                <span className="text-sm font-medium">筛选客户</span>
-              </button>
-              <button className="flex items-center gap-2 p-3 rounded-xl bg-orange-50 text-orange-700 hover:bg-orange-100 transition-colors">
-                <Send className="w-4 h-4" />
-                <span className="text-sm font-medium">批量触达</span>
-              </button>
-            </div>
           </motion.div>
         </div>
       </div>
@@ -484,14 +611,39 @@ function ShortVideoAcquisition() {
 
 // ============= Tab 2: 直播获客 =============
 function LiveAcquisition() {
+  const [selectedAudience, setSelectedAudience] = useState<number[]>([])
+
+  const toggleAudience = (idx: number) => {
+    setSelectedAudience(prev =>
+      prev.includes(idx) ? prev.filter(i => i !== idx) : [...prev, idx]
+    )
+  }
+
+  const toggleAllAudience = () => {
+    if (selectedAudience.length === liveAudienceData.length) {
+      setSelectedAudience([])
+    } else {
+      setSelectedAudience(liveAudienceData.map((_, i) => i))
+    }
+  }
+
+  const liveAudienceData = [
+    { name: '静静', platform: '小红书', source: '美妆达人小雅直播间', title: '这款精华液真的好用', comment: '求购买链接', time: '3分钟前', link: 'https://xiaohongshu.com/live/1', phone: '138****0011' },
+    { name: '数码控', platform: '抖音', source: '数码测评狮直播间', title: '这款手机性价比真高', comment: '多少钱买的？', time: '5分钟前', link: 'https://douyin.com/live/2', phone: '139****0022' },
+    { name: '时尚姐', platform: '快手', source: '时尚搭配师直播间', title: '这套搭配太好看了', comment: '在哪买的呀', time: '8分钟前', link: 'https://kuaishou.com/live/3', phone: '' },
+    { name: '美食家', platform: '小红书', source: '美食探店王直播间', title: '这家餐厅必须打卡', comment: '人均多少？', time: '12分钟前', link: 'https://xiaohongshu.com/live/4', phone: '137****0033' },
+    { name: '科技迷', platform: '抖音', source: '数码测评狮直播间', title: '电脑配置够用了', comment: '售后怎么样', time: '15分钟前', link: 'https://douyin.com/live/5', phone: '' },
+    { name: '旅行家', platform: '快手', source: '时尚搭配师直播间', title: '这个景点一定要去', comment: '攻略有吗', time: '20分钟前', link: 'https://kuaishou.com/live/6', phone: '136****0044' },
+  ]
+
   return (
     <div className="space-y-6">
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="监控中直播" value="3" icon={Radio} color="#10B981" delay={0} />
         <StatCard label="弹幕采集量" value="8,920" icon={MessageCircle} color="#3B82F6" trend="+234" delay={0.1} />
-        <StatCard label="高意向观众" value="135" icon={Target} color="#F59E0B" trend="+18" delay={0.2} />
-        <StatCard label="已私信触达" value="89" icon={Send} color="#8B5CF6" trend="+12" delay={0.3} />
+        <StatCard label="采集观众" value="135" icon={Target} color="#F59E0B" trend="+18" delay={0.2} />
+        <StatCard label="已处理" value="89" icon={Send} color="#8B5CF6" trend="+12" delay={0.3} />
       </div>
 
       {/* Live Room List */}
@@ -515,21 +667,23 @@ function LiveAcquisition() {
         <div className="divide-y divide-gray-100">
           {liveListData.map((live) => (
             <div key={live.id} className="p-5 hover:bg-gray-50 transition-colors">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="relative">
-                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-blue-500 flex items-center justify-center shadow-lg">
-                      <Radio className="w-7 h-7 text-white" />
+              {/* Grid layout: info | stats | actions */}
+              <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_auto] gap-4 items-start">
+                {/* Left: streamer info */}
+                <div className="flex items-start gap-3">
+                  <div className="relative flex-shrink-0">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-blue-500 flex items-center justify-center shadow-md">
+                      <Radio className="w-6 h-6 text-white" />
                     </div>
                     {live.status === '进行中' && (
-                      <span className="absolute -top-1 -right-1 flex h-4 w-4">
+                      <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-4 w-4 bg-red-500"></span>
+                        <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-red-500"></span>
                       </span>
                     )}
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-1.5">
                       <h4 className="font-semibold text-gray-900">{live.streamer}</h4>
                       <PlatformBadge platform={live.platform} />
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
@@ -540,34 +694,54 @@ function LiveAcquisition() {
                         {live.status}
                       </span>
                     </div>
-                    <div className="flex items-center gap-4 text-sm text-gray-500">
-                      <span className="flex items-center gap-1">
-                        <Eye className="w-4 h-4" />
-                        {live.audience.toLocaleString()}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MessageCircle className="w-4 h-4" />
-                        {live.comments}
-                      </span>
-                      <span className="flex items-center gap-1 text-emerald-600 font-medium">
-                        <Target className="w-4 h-4" />
-                        {live.intentionUsers}高意向
-                      </span>
-                    </div>
+                    <p className="text-sm text-gray-500 line-clamp-1" title={live.description}>
+                      {live.description}
+                    </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 lg:ml-0 ml-12">
-                  <button className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2">
-                    <PlayCircle className="w-4 h-4" />
+
+                {/* Middle: stats */}
+                <div className="flex items-center gap-6 lg:gap-8 flex-shrink-0">
+                  <div className="flex flex-col items-center">
+                    <div className="flex items-center gap-1.5 text-gray-900 font-semibold">
+                      <Eye className="w-4 h-4 text-gray-400" />
+                      {live.audience.toLocaleString()}
+                    </div>
+                    <span className="text-xs text-gray-400 mt-0.5">观看人数</span>
+                  </div>
+                  <div className="flex flex-col items-center">
+                    <div className="flex items-center gap-1.5 text-gray-900 font-semibold">
+                      <MessageCircle className="w-4 h-4 text-gray-400" />
+                      {live.comments.toLocaleString()}
+                    </div>
+                    <span className="text-xs text-gray-400 mt-0.5">弹幕数</span>
+                  </div>
+                  <div className="flex flex-col items-center">
+                    <div className="flex items-center gap-1.5 text-blue-600 font-semibold">
+                      <Target className="w-4 h-4" />
+                      {live.intentionUsers}
+                    </div>
+                    <span className="text-xs text-gray-400 mt-0.5">高意向</span>
+                  </div>
+                </div>
+
+                {/* Right: action buttons */}
+                <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                  <button className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5" />
+                    采集用户
+                  </button>
+                  <button className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-1.5">
+                    <Copy className="w-3.5 h-3.5" />
+                    复制信息
+                  </button>
+                  <button className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-1.5">
+                    <Pause className="w-3.5 h-3.5" />
+                    {live.status === '进行中' ? '暂停监控' : '已结束'}
+                  </button>
+                  <button className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-xs font-medium hover:shadow-md transition-all flex items-center gap-1.5">
+                    <PlayCircle className="w-3.5 h-3.5" />
                     查看弹幕
-                  </button>
-                  <button className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2">
-                    <Copy className="w-4 h-4" />
-                    一键复制
-                  </button>
-                  <button className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-sm font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center gap-2">
-                    <Send className="w-4 h-4" />
-                    批量触达
                   </button>
                 </div>
               </div>
@@ -583,54 +757,132 @@ function LiveAcquisition() {
         transition={{ delay: 0.5 }}
         className="bg-white rounded-2xl border border-gray-100 overflow-hidden"
       >
-        <div className="p-5 border-b border-gray-100">
-          <h3 className="font-semibold text-gray-900">高意向观众</h3>
-          <p className="text-sm text-gray-500 mt-1">从直播间弹幕中筛选出的高意向潜在客户</p>
+        <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div>
+              <h3 className="font-semibold text-gray-900">弹幕观众列表</h3>
+              <p className="text-sm text-gray-500 mt-1">实时采集的直播间弹幕用户数据</p>
+            </div>
+            <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-600">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              实时推送
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <button className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2">
+              <Filter className="w-4 h-4" />
+              结果筛选
+            </button>
+            <button className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2">
+              <Download className="w-4 h-4" />
+              导出
+            </button>
+            <button
+              disabled={selectedAudience.length === 0}
+              className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-sm font-medium hover:shadow-md transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Send className="w-4 h-4" />
+              批量触达 ({selectedAudience.length})
+            </button>
+          </div>
         </div>
 
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[
-            { name: '小红书-静静', source: '美妆达人小雅直播间', intention: '高意向', interest: '护肤品咨询', time: '3分钟前' },
-            { name: '抖音-数码控', source: '数码测评狮直播间', intention: '高意向', interest: '手机测评', time: '5分钟前' },
-            { name: '快手-时尚姐', source: '时尚搭配师直播间', intention: '高意向', interest: '服装搭配', time: '8分钟前' },
-            { name: '小红书-美食家', source: '美食探店王直播间', intention: '高意向', interest: '餐厅推荐', time: '12分钟前' },
-            { name: '抖音-科技迷', source: '数码测评狮直播间', intention: '高意向', interest: '电脑选购', time: '15分钟前' },
-            { name: '快手-旅行家', source: '时尚搭配师直播间', intention: '高意向', interest: '旅游攻略', time: '20分钟前' },
-          ].map((user, idx) => (
-            <motion.div
-              key={idx}
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.5 + idx * 0.05 }}
-              className="p-4 rounded-xl border border-gray-100 hover:border-emerald-200 hover:shadow-md transition-all"
-            >
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center font-medium">
-                  {user.name[0]}
-                </div>
-                <div>
-                  <div className="font-medium text-gray-900">{user.name}</div>
-                  <div className="text-xs text-gray-500 flex items-center gap-1">
-                    <Radio className="w-3 h-3" />
-                    {user.source}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center justify-between mb-3">
-                <span className="px-2 py-1 rounded text-xs bg-emerald-50 text-emerald-600 font-medium">{user.intention}</span>
-                <span className="text-xs text-gray-500">{user.interest}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button className="flex-1 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-sm font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center justify-center gap-1">
-                  <MessageSquare className="w-4 h-4" />
-                  发私信
-                </button>
-                <button className="px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors">
-                  <UserPlus className="w-4 h-4" />
-                </button>
-              </div>
-            </motion.div>
-          ))}
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-4 py-3 text-left">
+                  <input
+                    type="checkbox"
+                    checked={selectedAudience.length === liveAudienceData.length}
+                    onChange={toggleAllAudience}
+                    className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                  />
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">用户信息</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">来源</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">标题</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">评论</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">采集时间</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {liveAudienceData.map((user, idx) => (
+                <motion.tr
+                  key={idx}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.5 + idx * 0.05 }}
+                  className="hover:bg-gray-50 transition-colors"
+                >
+                  <td className="px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedAudience.includes(idx)}
+                      onChange={() => toggleAudience(idx)}
+                      className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                    />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center font-medium text-xs">
+                        {user.name[0]}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-medium text-gray-900 text-sm truncate max-w-[100px]">{user.name}</div>
+                        <PlatformBadge platform={user.platform} />
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="inline-flex items-center gap-1 text-xs text-gray-500 whitespace-nowrap">
+                      <Radio className="w-3 h-3" />
+                      {user.source}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="text-sm text-gray-900 max-w-[200px] truncate" title={user.title}>
+                      {user.title}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="text-sm text-gray-600 max-w-[240px] truncate" title={user.comment}>
+                      {user.comment}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span className="text-sm text-gray-500">{user.time}</span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-1">
+                      <a
+                        href={user.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
+                        title="跳转直播间"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                      <button
+                        className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
+                        title="发私信"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                      </button>
+                      <button
+                        className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
+                        title="联系方式"
+                      >
+                        <Phone className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </td>
+                </motion.tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </motion.div>
     </div>
@@ -903,7 +1155,7 @@ function DataOverview() {
 // ============= Main Component =============
 const acquisitionTabs = [
   { id: 'short-video' as AcquisitionTab, label: '短视频获客', icon: Video, description: '采集短视频评论区的潜在客户' },
-  { id: 'live' as AcquisitionTab, label: '直播获客', icon: Radio, description: '监控直播间弹幕，筛选高意向观众' },
+  { id: 'live' as AcquisitionTab, label: '直播获客', icon: Radio, description: '监控直播间弹幕，实时采集观众数据' },
   { id: 'overview' as AcquisitionTab, label: '数据总览', icon: BarChart3, description: '查看获客数据统计与分析' },
 ]
 

@@ -1,0 +1,3881 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "默认模块",
+    "description": "获取抖音巨量星图受众分布数据，包括人口统计和兴趣基础的受众细分，用于创作者评估、活动规划和市场研究。",
+    "version": "1.0.0"
+  },
+  "tags": [],
+  "paths": {
+    "/api/xiaohongshu/get-note-comment/v4": {
+      "get": {
+        "summary": "小红书笔记评论 API (V4)",
+        "deprecated": false,
+        "description": "获取小红书（RedNote）笔记评论数据，包括评论文本、作者资料和互动数据，用于情感分析和社区监测。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "API 访问令牌",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "noteId",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "小红书笔记唯一标识符",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "指定客户端可接受的响应格式",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "客户端标识（可选）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应状态码，0 表示成功"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "comments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "评论唯一标识符"
+                              },
+                              "track_id": {
+                                "type": "string",
+                                "description": "追踪 ID"
+                              },
+                              "show_tags_v2": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "展示标签（新版）"
+                              },
+                              "time": {
+                                "type": "integer",
+                                "description": "评论时间戳（秒）"
+                              },
+                              "downvoted": {
+                                "type": "boolean",
+                                "description": "是否被踩"
+                              },
+                              "content": {
+                                "type": "string",
+                                "description": "评论内容文本"
+                              },
+                              "at_users": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "被提及的用户列表"
+                              },
+                              "score": {
+                                "type": "integer",
+                                "description": "评分"
+                              },
+                              "status": {
+                                "type": "integer",
+                                "description": "评论状态（0 正常）"
+                              },
+                              "sub_comments": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {}
+                                },
+                                "description": "子评论列表（当前为空）"
+                              },
+                              "show_type": {
+                                "type": "string",
+                                "description": "展示类型（如 common）"
+                              },
+                              "biz_label": {
+                                "type": "object",
+                                "properties": {
+                                  "product_review": {
+                                    "type": "boolean",
+                                    "description": "是否为商品评价"
+                                  },
+                                  "group_invite": {
+                                    "type": "string",
+                                    "description": "群组邀请状态"
+                                  },
+                                  "rich_text": {
+                                    "type": "string",
+                                    "description": "富文本状态"
+                                  }
+                                },
+                                "required": [
+                                  "product_review",
+                                  "group_invite",
+                                  "rich_text"
+                                ]
+                              },
+                              "translation_strategy": {
+                                "type": "integer",
+                                "description": "翻译策略标识"
+                              },
+                              "like_count": {
+                                "type": "integer",
+                                "description": "点赞数"
+                              },
+                              "liked": {
+                                "type": "boolean",
+                                "description": "当前用户是否已点赞"
+                              },
+                              "hidden": {
+                                "type": "boolean",
+                                "description": "是否隐藏"
+                              },
+                              "collected": {
+                                "type": "boolean",
+                                "description": "是否已收藏"
+                              },
+                              "share_strategy": {
+                                "type": "integer",
+                                "description": "分享策略标识"
+                              },
+                              "show_tags": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "展示标签（旧版）"
+                              },
+                              "comment_type": {
+                                "type": "integer",
+                                "description": "评论类型（0 文本，2 图片等）"
+                              },
+                              "friend_liked_msg": {
+                                "type": "string",
+                                "description": "好友点赞提示信息"
+                              },
+                              "note_id": {
+                                "type": "string",
+                                "description": "所属笔记 ID"
+                              },
+                              "sub_comment_count": {
+                                "type": "integer",
+                                "description": "子评论数量"
+                              },
+                              "user": {
+                                "type": "object",
+                                "properties": {
+                                  "userid": {
+                                    "type": "string",
+                                    "description": "用户唯一 ID"
+                                  },
+                                  "nickname": {
+                                    "type": "string",
+                                    "description": "用户昵称"
+                                  },
+                                  "images": {
+                                    "type": "string",
+                                    "description": "用户头像 URL"
+                                  },
+                                  "red_id": {
+                                    "type": "string",
+                                    "description": "小红书用户 ID"
+                                  },
+                                  "level": {
+                                    "type": "object",
+                                    "properties": {
+                                      "image": {
+                                        "type": "string",
+                                        "description": "等级图标 URL（可能为空）"
+                                      }
+                                    },
+                                    "required": [
+                                      "image"
+                                    ]
+                                  },
+                                  "additional_tags": {
+                                    "type": "object",
+                                    "description": "附加标签（通常为空对象）",
+                                    "properties": {}
+                                  },
+                                  "ai_agent": {
+                                    "type": "boolean",
+                                    "description": "是否为 AI 代理账号"
+                                  },
+                                  "current_user": {
+                                    "type": "string",
+                                    "description": "是否为当前用户（字符串 'true'/'false'）"
+                                  }
+                                },
+                                "required": [
+                                  "userid",
+                                  "nickname",
+                                  "images",
+                                  "red_id",
+                                  "level",
+                                  "additional_tags",
+                                  "ai_agent",
+                                  "current_user"
+                                ]
+                              },
+                              "pictures": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "height": {
+                                      "type": "integer",
+                                      "description": "图片高度"
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "description": "缩略图 URL"
+                                    },
+                                    "origin_url": {
+                                      "type": "string",
+                                      "description": "原图 URL"
+                                    },
+                                    "box_w": {
+                                      "type": "integer",
+                                      "description": "裁剪框宽度"
+                                    },
+                                    "box_h": {
+                                      "type": "integer",
+                                      "description": "裁剪框高度"
+                                    },
+                                    "file_id": {
+                                      "type": "string",
+                                      "description": "文件 ID（通常为空）"
+                                    },
+                                    "width": {
+                                      "type": "integer",
+                                      "description": "图片宽度"
+                                    }
+                                  },
+                                  "required": [
+                                    "height",
+                                    "url",
+                                    "origin_url",
+                                    "box_w",
+                                    "box_h",
+                                    "file_id",
+                                    "width"
+                                  ]
+                                },
+                                "description": "评论附带的图片列表（仅当 comment_type=2 时存在）"
+                              },
+                              "media_source_type": {
+                                "type": "integer",
+                                "description": "媒体来源类型（仅部分评论存在）"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "track_id",
+                              "show_tags_v2",
+                              "time",
+                              "downvoted",
+                              "content",
+                              "at_users",
+                              "score",
+                              "status",
+                              "sub_comments",
+                              "show_type",
+                              "biz_label",
+                              "translation_strategy",
+                              "like_count",
+                              "liked",
+                              "hidden",
+                              "collected",
+                              "share_strategy",
+                              "show_tags",
+                              "comment_type",
+                              "friend_liked_msg",
+                              "note_id",
+                              "sub_comment_count",
+                              "user"
+                            ]
+                          },
+                          "description": "评论列表"
+                        },
+                        "has_more": {
+                          "type": "boolean",
+                          "description": "是否还有更多评论"
+                        },
+                        "cursor": {
+                          "type": "string",
+                          "description": "分页游标（用于下一页请求）"
+                        },
+                        "all_sort_strategies": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "所有排序策略（当前为空）"
+                        },
+                        "current_sort_strategy": {
+                          "type": "string",
+                          "description": "当前使用的排序策略"
+                        },
+                        "user_id": {
+                          "type": "string",
+                          "description": "当前请求用户的 ID"
+                        },
+                        "comment_count": {
+                          "type": "integer",
+                          "description": "总评论数（含子评论）"
+                        },
+                        "comment_count_l1": {
+                          "type": "integer",
+                          "description": "一级评论数量"
+                        }
+                      },
+                      "required": [
+                        "comments",
+                        "has_more",
+                        "cursor",
+                        "all_sort_strategies",
+                        "current_sort_strategy",
+                        "user_id",
+                        "comment_count",
+                        "comment_count_l1"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "code": 0,
+                  "data": {
+                    "comments": [
+                      {
+                        "id": "65c5944c000000001100b84a",
+                        "track_id": "interaction-service.local",
+                        "show_tags_v2": [],
+                        "time": 1707447372,
+                        "downvoted": false,
+                        "content": "拉稀没[捂脸R]",
+                        "at_users": [],
+                        "score": 0,
+                        "status": 0,
+                        "sub_comments": [],
+                        "show_type": "common",
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "translation_strategy": 10,
+                        "like_count": 1,
+                        "liked": false,
+                        "hidden": false,
+                        "collected": false,
+                        "share_strategy": 0,
+                        "show_tags": [],
+                        "comment_type": 0,
+                        "friend_liked_msg": "",
+                        "note_id": "65bf5360000000002c03f684",
+                        "sub_comment_count": 0,
+                        "user": {
+                          "userid": "a53c5dfd23210947ff7cf8d054aac",
+                          "nickname": "起个名好迷茫",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31r72vt3kga705oc94lak0hnamgue3a8?imageView2/2/w/120/format/jpg",
+                          "red_id": "8723021558",
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {},
+                          "ai_agent": false,
+                          "current_user": "false"
+                        }
+                      },
+                      {
+                        "note_id": "65bf5360000000002c03f684",
+                        "hidden": false,
+                        "status": 0,
+                        "id": "65c4f627000000000803040c",
+                        "like_count": 60,
+                        "liked": false,
+                        "sub_comment_count": 4,
+                        "sub_comments": [],
+                        "user": {
+                          "ai_agent": false,
+                          "current_user": "false",
+                          "userid": "a262a8089266416cd4224fd1e820a",
+                          "nickname": "Stint on",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31re9tolo006g5o387h4gbut7pb65p68?imageView2/2/w/120/format/jpg",
+                          "red_id": "0905211z",
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {}
+                        },
+                        "show_tags": [],
+                        "show_type": "common",
+                        "at_users": [],
+                        "downvoted": false,
+                        "translation_strategy": 10,
+                        "show_tags_v2": [],
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "collected": false,
+                        "share_strategy": 0,
+                        "track_id": "interaction-service.local",
+                        "score": 0,
+                        "time": 1707406888,
+                        "comment_type": 0,
+                        "friend_liked_msg": "",
+                        "content": "15年巴萨中国行，梅西也是没上，转身去日本就上了。他不是第一次干这事，只是有些人忘了，汶川地震的时候C罗带头捐款100万欧元和球衣拍卖所得，梅西却说地震和足球无关，第二年日本地震，他带头捐300万欧元，3月还来杭州之行……[弱R]（看到这个评论就想复制转发，让更多人知道，怪生气的[生气R]）"
+                      },
+                      {
+                        "content": "我一直觉得梅西不喜欢中国，不知道是不是我的错觉[doge]",
+                        "track_id": "interaction-service.local",
+                        "at_users": [],
+                        "score": 0,
+                        "status": 0,
+                        "sub_comment_count": 0,
+                        "time": 1707403143,
+                        "user": {
+                          "current_user": "false",
+                          "userid": "a6d0c1469bb3f228b631f29f40bd1",
+                          "nickname": "狗蛋儿~",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo30n92k81qlg004alfk410uoi0hh61pb0?imageView2/2/w/120/format/jpg",
+                          "red_id": "Lucky_6668",
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {},
+                          "ai_agent": false
+                        },
+                        "show_tags_v2": [],
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "collected": false,
+                        "share_strategy": 0,
+                        "id": "65c4e78700000000110106a1",
+                        "note_id": "65bf5360000000002c03f684",
+                        "liked": false,
+                        "sub_comments": [],
+                        "show_type": "common",
+                        "comment_type": 0,
+                        "friend_liked_msg": "",
+                        "downvoted": false,
+                        "like_count": 6,
+                        "hidden": false,
+                        "show_tags": [],
+                        "translation_strategy": 10
+                      },
+                      {
+                        "like_count": 11,
+                        "liked": false,
+                        "hidden": false,
+                        "show_tags": [],
+                        "show_type": "common",
+                        "downvoted": false,
+                        "share_strategy": 0,
+                        "id": "65c4d68000000000100393ed",
+                        "content": "",
+                        "at_users": [],
+                        "score": 0,
+                        "sub_comments": [],
+                        "time": 1707398785,
+                        "track_id": "interaction-service.local",
+                        "status": 0,
+                        "sub_comment_count": 1,
+                        "comment_type": 2,
+                        "friend_liked_msg": "",
+                        "media_source_type": 0,
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "collected": false,
+                        "note_id": "65bf5360000000002c03f684",
+                        "user": {
+                          "additional_tags": {},
+                          "ai_agent": false,
+                          "current_user": "false",
+                          "userid": "a32f7f9a0e25924f6247d0a7ba030",
+                          "nickname": "大侠",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31sk0bld6m2605omcmu70vlpq1ti9lfo?imageView2/2/w/120/format/jpg",
+                          "red_id": "6222843747",
+                          "level": {
+                            "image": ""
+                          }
+                        },
+                        "pictures": [
+                          {
+                            "height": 674,
+                            "url": "https://sns-i10.rednotecdn.com/comment/1040g2h030uttdo1gl46g5omcmu70vlpqs12tcho?imageView2/2/w/360/format/heif/q/46&ap=4&sc=CMT_PRV&sign=9e4730f83196083baaa9ab2b95238b74&t=69aed261&src=A",
+                            "origin_url": "https://sns-i10.rednotecdn.com/comment/1040g2h030uttdo1gl46g5omcmu70vlpqs12tcho?imageView2/2/w/1280/format/heif/q/45&ap=4&sc=CMT_DTL&sign=9e4730f83196083baaa9ab2b95238b74&t=69aed261&src=A",
+                            "box_w": 120,
+                            "box_h": 160,
+                            "file_id": "",
+                            "width": 460
+                          }
+                        ],
+                        "show_tags_v2": [],
+                        "translation_strategy": 10
+                      },
+                      {
+                        "hidden": false,
+                        "show_tags": [],
+                        "pictures": [
+                          {
+                            "box_h": 160,
+                            "file_id": "",
+                            "width": 589,
+                            "height": 912,
+                            "url": "https://sns-i10.rednotecdn.com/comment/1040g2h030utt33e6lg4g5omcmu70vlpqo7b4llg?imageView2/2/w/360/format/heif/q/46&ap=4&sc=CMT_PRV&sign=6bfe6f4a225ca15fac2ccb79899b1ded&t=69aed261&src=A",
+                            "origin_url": "https://sns-i10.rednotecdn.com/comment/1040g2h030utt33e6lg4g5omcmu70vlpqo7b4llg?imageView2/2/w/1280/format/heif/q/45&ap=4&sc=CMT_DTL&sign=6bfe6f4a225ca15fac2ccb79899b1ded&t=69aed261&src=A",
+                            "box_w": 120
+                          }
+                        ],
+                        "track_id": "interaction-service.local",
+                        "show_tags_v2": [],
+                        "sub_comments": [],
+                        "comment_type": 2,
+                        "id": "65c4d51a00000000110091b4",
+                        "note_id": "65bf5360000000002c03f684",
+                        "content": "",
+                        "score": 0,
+                        "status": 0,
+                        "downvoted": false,
+                        "collected": false,
+                        "share_strategy": 0,
+                        "at_users": [],
+                        "sub_comment_count": 1,
+                        "show_type": "common",
+                        "friend_liked_msg": "",
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "translation_strategy": 10,
+                        "like_count": 7,
+                        "liked": false,
+                        "time": 1707398427,
+                        "user": {
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {},
+                          "ai_agent": false,
+                          "current_user": "false",
+                          "userid": "a32f7f9a0e25924f6247d0a7ba030",
+                          "nickname": "大侠",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31sk0bld6m2605omcmu70vlpq1ti9lfo?imageView2/2/w/120/format/jpg",
+                          "red_id": "6222843747"
+                        },
+                        "media_source_type": 0
+                      },
+                      {
+                        "liked": false,
+                        "hidden": false,
+                        "score": 0,
+                        "track_id": "interaction-service.local",
+                        "show_tags_v2": [],
+                        "biz_label": {
+                          "rich_text": "unknown",
+                          "product_review": false,
+                          "group_invite": "unknown"
+                        },
+                        "translation_strategy": 10,
+                        "id": "65c4c1ad000000000803082c",
+                        "like_count": 16,
+                        "status": 0,
+                        "user": {
+                          "red_id": "264681498",
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {},
+                          "ai_agent": false,
+                          "current_user": "false",
+                          "userid": "a4323bced184def6cd1cb2cd2d9ee",
+                          "nickname": "街溜子的一天",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31nd7raq14u6g4a1kst4quirrpj8b19g?imageView2/2/w/120/format/jpg"
+                        },
+                        "time": 1707393453,
+                        "show_tags": [],
+                        "show_type": "common",
+                        "downvoted": false,
+                        "content": "梅西是用自己的职业生涯做了一个错误的决定，",
+                        "at_users": [],
+                        "sub_comment_count": 3,
+                        "sub_comments": [],
+                        "collected": false,
+                        "note_id": "65bf5360000000002c03f684",
+                        "comment_type": 0,
+                        "friend_liked_msg": "",
+                        "share_strategy": 0
+                      },
+                      {
+                        "show_tags_v2": [],
+                        "downvoted": false,
+                        "share_strategy": 0,
+                        "id": "65c4b20a000000000800b8ad",
+                        "content": "对付这样的人 就是不提他  不理他  让他退钱💰  赔代理费   国家禁止他来中国",
+                        "like_count": 5,
+                        "status": 0,
+                        "comment_type": 0,
+                        "sub_comment_count": 0,
+                        "show_tags": [],
+                        "collected": false,
+                        "at_users": [],
+                        "liked": false,
+                        "biz_label": {
+                          "rich_text": "unknown",
+                          "product_review": false,
+                          "group_invite": "unknown"
+                        },
+                        "user": {
+                          "ai_agent": false,
+                          "current_user": "false",
+                          "userid": "afa1e04b3ce57811852fba412d497",
+                          "nickname": "牛暴包",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/5b9c6add69fcbb000166e3d5.jpg?imageView2/2/w/120/format/jpg",
+                          "red_id": "416533180",
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {}
+                        },
+                        "show_type": "common",
+                        "track_id": "interaction-service.local",
+                        "note_id": "65bf5360000000002c03f684",
+                        "hidden": false,
+                        "score": 0,
+                        "sub_comments": [],
+                        "time": 1707389450,
+                        "friend_liked_msg": "",
+                        "translation_strategy": 10
+                      },
+                      {
+                        "sub_comments": [],
+                        "time": 1707387672,
+                        "track_id": "interaction-service.local",
+                        "id": "65c4ab1800000000110083e7",
+                        "note_id": "65bf5360000000002c03f684",
+                        "content": "呦西呦西",
+                        "liked": false,
+                        "status": 0,
+                        "biz_label": {
+                          "group_invite": "unknown",
+                          "rich_text": "unknown",
+                          "product_review": false
+                        },
+                        "translation_strategy": 10,
+                        "collected": false,
+                        "like_count": 0,
+                        "hidden": false,
+                        "score": 0,
+                        "sub_comment_count": 0,
+                        "downvoted": false,
+                        "user": {
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/620f3ac7980a4aa39ec6caf9.jpg?imageView2/2/w/120/format/jpg",
+                          "red_id": "238469326",
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {},
+                          "ai_agent": false,
+                          "current_user": "false",
+                          "userid": "af5744dd843327b4745823910988c",
+                          "nickname": "Sui3ied"
+                        },
+                        "show_tags": [],
+                        "comment_type": 0,
+                        "show_tags_v2": [],
+                        "share_strategy": 0,
+                        "at_users": [],
+                        "show_type": "common",
+                        "friend_liked_msg": ""
+                      },
+                      {
+                        "comment_type": 0,
+                        "friend_liked_msg": "",
+                        "hidden": false,
+                        "status": 0,
+                        "show_type": "common",
+                        "show_tags_v2": [],
+                        "biz_label": {
+                          "rich_text": "unknown",
+                          "product_review": false,
+                          "group_invite": "unknown"
+                        },
+                        "translation_strategy": 10,
+                        "downvoted": false,
+                        "at_users": [],
+                        "sub_comments": [],
+                        "time": 1707382507,
+                        "track_id": "interaction-service.local",
+                        "collected": false,
+                        "note_id": "65bf5360000000002c03f684",
+                        "score": 0,
+                        "show_tags": [],
+                        "liked": false,
+                        "sub_comment_count": 2,
+                        "user": {
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {},
+                          "ai_agent": false,
+                          "current_user": "false",
+                          "userid": "a3f109520f013700700b062a9b83c",
+                          "nickname": "MingD",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/5fbf34ce0000000001005c2c.jpg?imageView2/2/w/120/format/jpg",
+                          "red_id": "1036087863"
+                        },
+                        "share_strategy": 0,
+                        "id": "65c496eb000000001100ab45",
+                        "content": "哈哈哈哈梅桑，故乡的樱花🌸开了..",
+                        "like_count": 48
+                      },
+                      {
+                        "hidden": false,
+                        "score": 0,
+                        "sub_comments": [],
+                        "show_tags": [],
+                        "friend_liked_msg": "",
+                        "show_tags_v2": [],
+                        "like_count": 3,
+                        "liked": false,
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "collected": false,
+                        "share_strategy": 0,
+                        "content": "真爱梅西就要为梅西着想",
+                        "status": 0,
+                        "id": "65c485070000000008014f80",
+                        "note_id": "65bf5360000000002c03f684",
+                        "time": 1707377927,
+                        "user": {
+                          "userid": "a44acbc3d509676dc1bc67531503d",
+                          "nickname": "禾悦晓院",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/7121a416be8e543266fd62c1cc9d575e.jpg?imageView2/2/w/120/format/jpg",
+                          "red_id": "785553734",
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {},
+                          "ai_agent": false,
+                          "current_user": "false"
+                        },
+                        "show_type": "common",
+                        "comment_type": 0,
+                        "track_id": "interaction-service.local",
+                        "translation_strategy": 10,
+                        "at_users": [],
+                        "sub_comment_count": 4,
+                        "downvoted": false
+                      }
+                    ],
+                    "has_more": true,
+                    "cursor": "{\"cursor\":\"65c485070000000008014f80\",\"index\":2,\"pageArea\":\"UNFOLDED\"}",
+                    "all_sort_strategies": [],
+                    "current_sort_strategy": "latest_v2",
+                    "user_id": "61e0f15300000000210253a5",
+                    "comment_count": 944,
+                    "comment_count_l1": 801
+                  }
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/xiaohongshu/get-note-sub-comment/v2": {
+      "get": {
+        "summary": "小红书评论回复 API (V2)",
+        "deprecated": false,
+        "description": "获取小红书（RedNote）评论回复数据，包括文本、作者和时间戳，用于话题分析和反馈研究。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "API 访问令牌",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "noteId",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "小红书笔记唯一标识符",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "commentId",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "父级评论的唯一标识符",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lastCursor",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "分页游标，用于获取下一页数据（可选）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "期望服务器返回 JSON 格:",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "客户端标识（可选:",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应状态码，0 表示成功"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "comments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "translation_strategy": {
+                                "type": "integer",
+                                "description": "翻译策略标识"
+                              },
+                              "at_users": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "被提及的用户列表"
+                              },
+                              "hidden": {
+                                "type": "boolean",
+                                "description": "是否隐藏"
+                              },
+                              "status": {
+                                "type": "integer",
+                                "description": "评论状态（0 正常）"
+                              },
+                              "target_comment": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "被回复的父评论 ID"
+                                  },
+                                  "status": {
+                                    "type": "integer",
+                                    "description": "父评论状态"
+                                  },
+                                  "user": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ai_agent": {
+                                        "type": "boolean",
+                                        "description": "是否为 AI 代理账号"
+                                      },
+                                      "current_user": {
+                                        "type": "string",
+                                        "description": "是否为当前用户（字符串 'true'/'false'）"
+                                      },
+                                      "userid": {
+                                        "type": "string",
+                                        "description": "用户唯一 ID"
+                                      },
+                                      "nickname": {
+                                        "type": "string",
+                                        "description": "用户昵称"
+                                      },
+                                      "images": {
+                                        "type": "string",
+                                        "description": "用户头像 URL"
+                                      },
+                                      "red_id": {
+                                        "type": "string",
+                                        "description": "小红书用户 ID"
+                                      },
+                                      "level": {
+                                        "type": "object",
+                                        "properties": {
+                                          "image": {
+                                            "type": "string",
+                                            "description": "等级图标 URL（可能为空）"
+                                          }
+                                        },
+                                        "required": [
+                                          "image"
+                                        ]
+                                      },
+                                      "additional_tags": {
+                                        "type": "object",
+                                        "description": "附加标签（通常为空对象）",
+                                        "properties": {}
+                                      }
+                                    },
+                                    "required": [
+                                      "ai_agent",
+                                      "current_user",
+                                      "userid",
+                                      "nickname",
+                                      "images",
+                                      "red_id",
+                                      "level",
+                                      "additional_tags"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "status",
+                                  "user"
+                                ]
+                              },
+                              "biz_label": {
+                                "type": "object",
+                                "properties": {
+                                  "product_review": {
+                                    "type": "boolean",
+                                    "description": "是否为商品评价"
+                                  },
+                                  "group_invite": {
+                                    "type": "string",
+                                    "description": "群组邀请状态"
+                                  },
+                                  "rich_text": {
+                                    "type": "string",
+                                    "description": "富文本状态"
+                                  }
+                                },
+                                "required": [
+                                  "product_review",
+                                  "group_invite",
+                                  "rich_text"
+                                ]
+                              },
+                              "note_id": {
+                                "type": "string",
+                                "description": "所属笔记 ID"
+                              },
+                              "like_count": {
+                                "type": "integer",
+                                "description": "点赞数"
+                              },
+                              "user": {
+                                "type": "object",
+                                "properties": {
+                                  "additional_tags": {
+                                    "type": "object",
+                                    "description": "附加标签",
+                                    "properties": {}
+                                  },
+                                  "ai_agent": {
+                                    "type": "boolean",
+                                    "description": "是否为 AI 代理"
+                                  },
+                                  "current_user": {
+                                    "type": "string",
+                                    "description": "是否为当前用户（字符串）"
+                                  },
+                                  "userid": {
+                                    "type": "string",
+                                    "description": "用户 ID"
+                                  },
+                                  "nickname": {
+                                    "type": "string",
+                                    "description": "昵称"
+                                  },
+                                  "images": {
+                                    "type": "string",
+                                    "description": "头像 URL"
+                                  },
+                                  "red_id": {
+                                    "type": "string",
+                                    "description": "小红书 ID"
+                                  },
+                                  "level": {
+                                    "type": "object",
+                                    "properties": {
+                                      "image": {
+                                        "type": "string",
+                                        "description": "等级图标（可能为空）"
+                                      }
+                                    },
+                                    "required": [
+                                      "image"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "additional_tags",
+                                  "ai_agent",
+                                  "current_user",
+                                  "userid",
+                                  "nickname",
+                                  "images",
+                                  "red_id",
+                                  "level"
+                                ]
+                              },
+                              "show_type": {
+                                "type": "string",
+                                "description": "展示类型（如 common）"
+                              },
+                              "collected": {
+                                "type": "boolean",
+                                "description": "是否已收藏"
+                              },
+                              "share_strategy": {
+                                "type": "integer",
+                                "description": "分享策略标识"
+                              },
+                              "content": {
+                                "type": "string",
+                                "description": "回复内容文本"
+                              },
+                              "liked": {
+                                "type": "boolean",
+                                "description": "当前用户是否已点赞"
+                              },
+                              "show_tags": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "展示标签（旧版）"
+                              },
+                              "comment_type": {
+                                "type": "integer",
+                                "description": "评论类型（0 文本）"
+                              },
+                              "downvoted": {
+                                "type": "boolean",
+                                "description": "是否被踩"
+                              },
+                              "id": {
+                                "type": "string",
+                                "description": "回复唯一 ID"
+                              },
+                              "score": {
+                                "type": "integer",
+                                "description": "评分"
+                              },
+                              "time": {
+                                "type": "integer",
+                                "description": "时间戳（秒）"
+                              },
+                              "friend_liked_msg": {
+                                "type": "string",
+                                "description": "好友点赞提示信息"
+                              },
+                              "show_tags_v2": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "展示标签（新版）"
+                              }
+                            },
+                            "required": [
+                              "translation_strategy",
+                              "at_users",
+                              "hidden",
+                              "status",
+                              "target_comment",
+                              "biz_label",
+                              "note_id",
+                              "like_count",
+                              "user",
+                              "show_type",
+                              "collected",
+                              "share_strategy",
+                              "content",
+                              "liked",
+                              "show_tags",
+                              "comment_type",
+                              "downvoted",
+                              "id",
+                              "score",
+                              "time",
+                              "friend_liked_msg",
+                              "show_tags_v2"
+                            ]
+                          },
+                          "description": "子评论（回复）列表"
+                        },
+                        "has_more": {
+                          "type": "boolean",
+                          "description": "是否还有更多回复"
+                        },
+                        "cursor": {
+                          "type": "string",
+                          "description": "分页游标，用于下一页请求"
+                        }
+                      },
+                      "required": [
+                        "comments",
+                        "has_more",
+                        "cursor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "code": 0,
+                  "data": {
+                    "comments": [
+                      {
+                        "translation_strategy": 10,
+                        "at_users": [],
+                        "hidden": false,
+                        "status": 0,
+                        "target_comment": {
+                          "status": 0,
+                          "user": {
+                            "ai_agent": false,
+                            "current_user": "false",
+                            "userid": "a12faa761c07256b3995501c850d2",
+                            "nickname": "豪",
+                            "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo30rmoae6j2g5g5o6poeg08lrqd2p83no?imageView2/2/w/120/format/jpg",
+                            "red_id": "9530496503",
+                            "level": {
+                              "image": ""
+                            },
+                            "additional_tags": {}
+                          },
+                          "id": "65bf56d3000000000803f4ec"
+                        },
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "note_id": "65bf5360000000002c03f684",
+                        "like_count": 161,
+                        "user": {
+                          "additional_tags": {},
+                          "ai_agent": false,
+                          "current_user": "false",
+                          "userid": "adde925ab72eafe49a33d345e55b1",
+                          "nickname": "榴莲在摩天轮",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31cnkqt5th20g5nre2evg8uuc9gkjs2g?imageView2/2/w/120/format/jpg",
+                          "red_id": "371915976",
+                          "level": {
+                            "image": ""
+                          }
+                        },
+                        "show_type": "common",
+                        "collected": false,
+                        "share_strategy": 0,
+                        "content": "估计又系个假号[笑哭R]",
+                        "liked": false,
+                        "show_tags": [],
+                        "comment_type": 0,
+                        "downvoted": false,
+                        "id": "65bf6392000000000800b405",
+                        "score": 0,
+                        "time": 1707041682,
+                        "friend_liked_msg": "",
+                        "show_tags_v2": []
+                      },
+                      {
+                        "downvoted": false,
+                        "share_strategy": 0,
+                        "at_users": [],
+                        "hidden": false,
+                        "target_comment": {
+                          "id": "65bf6392000000000800b405",
+                          "status": 0,
+                          "user": {
+                            "level": {
+                              "image": ""
+                            },
+                            "additional_tags": {},
+                            "ai_agent": false,
+                            "current_user": "false",
+                            "userid": "adde925ab72eafe49a33d345e55b1",
+                            "nickname": "榴莲在摩天轮",
+                            "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31cnkqt5th20g5nre2evg8uuc9gkjs2g?imageView2/2/w/120/format/jpg",
+                            "red_id": "371915976"
+                          }
+                        },
+                        "show_tags": [],
+                        "like_count": 43,
+                        "liked": false,
+                        "collected": false,
+                        "show_tags_v2": [],
+                        "translation_strategy": 10,
+                        "id": "65bf659700000000080142ec",
+                        "content": "别胡说吧…去年媒体当面采访还问她为什么开小红书，她也说之前答应了粉丝要开的…本人都官宣的号怎么到你这里就变假号了[石化R]",
+                        "show_type": "common",
+                        "comment_type": 0,
+                        "user": {
+                          "userid": "a93fbcb8b00c551b211be5750632d",
+                          "nickname": "喜欢唱跳rap写信",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo316u8dgg50o005odpdq9417mfgt60vuo?imageView2/2/w/120/format/jpg",
+                          "red_id": "1635985618",
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {},
+                          "ai_agent": false,
+                          "current_user": "false"
+                        },
+                        "friend_liked_msg": "",
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "note_id": "65bf5360000000002c03f684",
+                        "score": 0,
+                        "status": 0,
+                        "time": 1707042199
+                      },
+                      {
+                        "friend_liked_msg": "",
+                        "collected": false,
+                        "note_id": "65bf5360000000002c03f684",
+                        "at_users": [],
+                        "liked": false,
+                        "show_tags_v2": [],
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "share_strategy": 0,
+                        "content": "你自己搜下有几个咯[微笑R]",
+                        "like_count": 2,
+                        "status": 0,
+                        "target_comment": {
+                          "id": "65bf659700000000080142ec",
+                          "status": 0,
+                          "user": {
+                            "ai_agent": false,
+                            "current_user": "false",
+                            "userid": "a93fbcb8b00c551b211be5750632d",
+                            "nickname": "喜欢唱跳rap写信",
+                            "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo316u8dgg50o005odpdq9417mfgt60vuo?imageView2/2/w/120/format/jpg",
+                            "red_id": "1635985618",
+                            "level": {
+                              "image": ""
+                            },
+                            "additional_tags": {}
+                          }
+                        },
+                        "show_type": "common",
+                        "translation_strategy": 10,
+                        "downvoted": false,
+                        "id": "65bf65dc000000000803286b",
+                        "hidden": false,
+                        "score": 0,
+                        "time": 1707042268,
+                        "user": {
+                          "ai_agent": false,
+                          "current_user": "false",
+                          "userid": "adde925ab72eafe49a33d345e55b1",
+                          "nickname": "榴莲在摩天轮",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31cnkqt5th20g5nre2evg8uuc9gkjs2g?imageView2/2/w/120/format/jpg",
+                          "red_id": "371915976",
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {}
+                        },
+                        "show_tags": [],
+                        "comment_type": 0
+                      },
+                      {
+                        "note_id": "65bf5360000000002c03f684",
+                        "translation_strategy": 10,
+                        "downvoted": false,
+                        "show_tags_v2": [],
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "collected": false,
+                        "hidden": false,
+                        "time": 1707042303,
+                        "friend_liked_msg": "",
+                        "target_comment": {
+                          "id": "65bf56d3000000000803f4ec",
+                          "status": 0,
+                          "user": {
+                            "ai_agent": false,
+                            "current_user": "false",
+                            "userid": "a12faa761c07256b3995501c850d2",
+                            "nickname": "豪",
+                            "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo30rmoae6j2g5g5o6poeg08lrqd2p83no?imageView2/2/w/120/format/jpg",
+                            "red_id": "9530496503",
+                            "level": {
+                              "image": ""
+                            },
+                            "additional_tags": {}
+                          }
+                        },
+                        "show_type": "common",
+                        "id": "65bf65ff000000000803cfe8",
+                        "like_count": 40,
+                        "liked": false,
+                        "status": 0,
+                        "user": {
+                          "current_user": "false",
+                          "userid": "a93fbcb8b00c551b211be5750632d",
+                          "nickname": "喜欢唱跳rap写信",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo316u8dgg50o005odpdq9417mfgt60vuo?imageView2/2/w/120/format/jpg",
+                          "red_id": "1635985618",
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {},
+                          "ai_agent": false
+                        },
+                        "show_tags": [],
+                        "comment_type": 0,
+                        "share_strategy": 0,
+                        "content": "她打tag也写了美斯啊…而且正文写梅西没问题吧？迁就内地广东以外的网友",
+                        "at_users": [],
+                        "score": 0
+                      },
+                      {
+                        "show_tags_v2": [],
+                        "downvoted": false,
+                        "like_count": 7,
+                        "target_comment": {
+                          "status": 0,
+                          "user": {
+                            "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31cnkqt5th20g5nre2evg8uuc9gkjs2g?imageView2/2/w/120/format/jpg",
+                            "red_id": "371915976",
+                            "level": {
+                              "image": ""
+                            },
+                            "additional_tags": {},
+                            "ai_agent": false,
+                            "current_user": "false",
+                            "userid": "adde925ab72eafe49a33d345e55b1",
+                            "nickname": "榴莲在摩天轮"
+                          },
+                          "id": "65bf65dc000000000803286b"
+                        },
+                        "status": 0,
+                        "show_type": "common",
+                        "collected": false,
+                        "at_users": [],
+                        "liked": false,
+                        "user": {
+                          "level": {
+                            "image": ""
+                          },
+                          "additional_tags": {},
+                          "ai_agent": false,
+                          "current_user": "false",
+                          "userid": "a93fbcb8b00c551b211be5750632d",
+                          "nickname": "喜欢唱跳rap写信",
+                          "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo316u8dgg50o005odpdq9417mfgt60vuo?imageView2/2/w/120/format/jpg",
+                          "red_id": "1635985618"
+                        },
+                        "biz_label": {
+                          "product_review": false,
+                          "group_invite": "unknown",
+                          "rich_text": "unknown"
+                        },
+                        "translation_strategy": 10,
+                        "id": "65bf662f0000000008017f77",
+                        "time": 1707042351,
+                        "hidden": false,
+                        "score": 0,
+                        "show_tags": [],
+                        "comment_type": 0,
+                        "friend_liked_msg": "",
+                        "share_strategy": 0,
+                        "note_id": "65bf5360000000002c03f684",
+                        "content": "拜托她就这一个小红书号…你看到有好几个吗？"
+                      }
+                    ],
+                    "has_more": true,
+                    "cursor": "{\"cursor\":\"65bf662f0000000008017f77\",\"index\":2}"
+                  }
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/xiaohongshu/get-user/v3": {
+      "get": {
+        "summary": "小红书用户资料 API (V3)",
+        "deprecated": false,
+        "description": "获取小红书（RedNote）用户资料数据，包括粉丝数和简介详情，用于创作者研究、账号分析和竞品监测。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "此 API 服务的访问令牌。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "小红书用户的唯一标识符。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Content-Type",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "请求体内容类型。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "客户端标识。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应状态码，0 表示成功。"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "liked": {
+                          "type": "integer",
+                          "description": "用户获赞总数。"
+                        },
+                        "nickname": {
+                          "type": "string",
+                          "description": "用户昵称。"
+                        },
+                        "red_club_info": {
+                          "type": "object",
+                          "properties": {
+                            "red_club_url": {
+                              "type": "string",
+                              "description": "小红书俱乐部链接。"
+                            },
+                            "redclubscore": {
+                              "type": "integer",
+                              "description": "小红书俱乐部分数。"
+                            },
+                            "red_club": {
+                              "type": "boolean",
+                              "description": "是否加入小红书俱乐部。"
+                            },
+                            "red_club_level": {
+                              "type": "integer",
+                              "description": "小红书俱乐部等级。"
+                            }
+                          },
+                          "required": [
+                            "red_club_url",
+                            "redclubscore",
+                            "red_club",
+                            "red_club_level"
+                          ],
+                          "description": "小红书俱乐部相关信息。"
+                        },
+                        "show_extra_info_button": {
+                          "type": "boolean",
+                          "description": "是否显示额外信息按钮。"
+                        },
+                        "identity_label_migrated": {
+                          "type": "boolean",
+                          "description": "身份标签是否已迁移。"
+                        },
+                        "hula_tabs": {
+                          "type": "object",
+                          "properties": {
+                            "all_show_tab_config": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tab_name": {
+                                    "type": "string",
+                                    "description": "标签页名称。"
+                                  },
+                                  "tab_index_weight": {
+                                    "type": "integer",
+                                    "description": "标签页索引权重。"
+                                  },
+                                  "tab_id": {
+                                    "type": "string",
+                                    "description": "标签页唯一标识符。"
+                                  }
+                                },
+                                "required": [
+                                  "tab_name",
+                                  "tab_index_weight",
+                                  "tab_id"
+                                ]
+                              },
+                              "description": "所有显示的标签页配置。"
+                            },
+                            "tab_id_selected": {
+                              "type": "string",
+                              "description": "当前选中的标签页ID。"
+                            }
+                          },
+                          "required": [
+                            "all_show_tab_config",
+                            "tab_id_selected"
+                          ],
+                          "description": "用户主页标签页信息。"
+                        },
+                        "collected": {
+                          "type": "integer",
+                          "description": "用户收藏总数。"
+                        },
+                        "collected_tags_num": {
+                          "type": "integer",
+                          "description": "收藏的标签数量。"
+                        },
+                        "collected_book_num": {
+                          "type": "integer",
+                          "description": "收藏的书籍数量。"
+                        },
+                        "desc_at_users": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "被提及用户的ID。"
+                              },
+                              "nickname": {
+                                "type": "string",
+                                "description": "被提及用户的昵称。"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "nickname"
+                            ]
+                          },
+                          "description": "简介中@的用户列表。"
+                        },
+                        "real_name_info": {
+                          "type": "string",
+                          "description": "实名信息。"
+                        },
+                        "imageb": {
+                          "type": "string",
+                          "description": "用户大头像URL（540px）。"
+                        },
+                        "images": {
+                          "type": "string",
+                          "description": "用户小头像URL（360px）。"
+                        },
+                        "gender": {
+                          "type": "integer",
+                          "description": "用户性别，1为女性，0为男性或其他。"
+                        },
+                        "recommend_info_icon": {
+                          "type": "string",
+                          "description": "推荐信息图标。"
+                        },
+                        "red_official_verify_type": {
+                          "type": "integer",
+                          "description": "小红书官方认证类型。"
+                        },
+                        "ip_location": {
+                          "type": "string",
+                          "description": "IP属地。"
+                        },
+                        "zhong_tong_bar_info": {
+                          "type": "object",
+                          "properties": {
+                            "conversions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {}
+                              },
+                              "description": "转化信息列表。"
+                            }
+                          },
+                          "required": [
+                            "conversions"
+                          ],
+                          "description": "中通栏信息。"
+                        },
+                        "collected_brand_num": {
+                          "type": "integer",
+                          "description": "收藏的品牌数量。"
+                        },
+                        "remark_name": {
+                          "type": "string",
+                          "description": "备注名称。"
+                        },
+                        "avatar_like_status": {
+                          "type": "boolean",
+                          "description": "头像点赞状态。"
+                        },
+                        "avatar_pendant": {
+                          "type": "object",
+                          "properties": {
+                            "current_user_pendant": {
+                              "type": "boolean",
+                              "description": "当前用户挂件状态。"
+                            },
+                            "current_user_pet": {
+                              "type": "boolean",
+                              "description": "当前用户宠物状态。"
+                            }
+                          },
+                          "required": [
+                            "current_user_pendant",
+                            "current_user_pet"
+                          ],
+                          "description": "头像挂件信息。"
+                        },
+                        "follows": {
+                          "type": "integer",
+                          "description": "关注人数。"
+                        },
+                        "nboards": {
+                          "type": "integer",
+                          "description": "画板数量。"
+                        },
+                        "collected_poi_num": {
+                          "type": "integer",
+                          "description": "收藏的地点数量。"
+                        },
+                        "userid": {
+                          "type": "string",
+                          "description": "小红书用户的唯一标识符。"
+                        },
+                        "community_rule_url": {
+                          "type": "string",
+                          "description": "社区规则链接。"
+                        },
+                        "seller_info": {
+                          "type": "object",
+                          "properties": {
+                            "tab_goods_api_version": {
+                              "type": "integer",
+                              "description": "商品标签API版本。"
+                            },
+                            "tab_code_names": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "标签代码名称列表。"
+                            },
+                            "is_tab_goods_first": {
+                              "type": "boolean",
+                              "description": "是否商品标签优先。"
+                            }
+                          },
+                          "required": [
+                            "tab_goods_api_version",
+                            "tab_code_names",
+                            "is_tab_goods_first"
+                          ],
+                          "description": "卖家信息。"
+                        },
+                        "share_link": {
+                          "type": "string",
+                          "description": "分享链接。"
+                        },
+                        "red_official_verify_content": {
+                          "type": "string",
+                          "description": "小红书官方认证内容。"
+                        },
+                        "is_recommend_level_illegal": {
+                          "type": "boolean",
+                          "description": "推荐等级是否违规。"
+                        },
+                        "identity_deeplink": {
+                          "type": "string",
+                          "description": "身份认证深度链接。"
+                        },
+                        "blocking": {
+                          "type": "boolean",
+                          "description": "是否屏蔽该用户。"
+                        },
+                        "user_widget_switch": {
+                          "type": "boolean",
+                          "description": "用户组件开关状态。"
+                        },
+                        "sec_account_deeplink": {
+                          "type": "string",
+                          "description": "二级账户深度链接。"
+                        },
+                        "desc": {
+                          "type": "string",
+                          "description": "用户简介。"
+                        },
+                        "recommend_info": {
+                          "type": "string",
+                          "description": "推荐信息。"
+                        },
+                        "collected_movie_num": {
+                          "type": "integer",
+                          "description": "收藏的电影数量。"
+                        },
+                        "result": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "integer",
+                              "description": "内部操作结果码。"
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "操作结果消息。"
+                            },
+                            "success": {
+                              "type": "boolean",
+                              "description": "操作是否成功。"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "message",
+                            "success"
+                          ],
+                          "description": "内部操作结果。"
+                        },
+                        "ndiscovery": {
+                          "type": "integer",
+                          "description": "笔记发现数（发布的笔记数）。"
+                        },
+                        "red_official_verified": {
+                          "type": "boolean",
+                          "description": "是否小红书官方认证。"
+                        },
+                        "blocked": {
+                          "type": "boolean",
+                          "description": "是否被该用户屏蔽。"
+                        },
+                        "is_login_user_pro_account": {
+                          "type": "boolean",
+                          "description": "登录用户是否为专业账户。"
+                        },
+                        "banner_info": {
+                          "type": "object",
+                          "properties": {
+                            "image": {
+                              "type": "string",
+                              "description": "横幅图片URL。"
+                            },
+                            "bg_color": {
+                              "type": "string",
+                              "description": "背景颜色代码。"
+                            },
+                            "like_status": {
+                              "type": "boolean",
+                              "description": "横幅点赞状态。"
+                            }
+                          },
+                          "required": [
+                            "image",
+                            "bg_color",
+                            "like_status"
+                          ],
+                          "description": "用户主页横幅信息。"
+                        },
+                        "fans": {
+                          "type": "integer",
+                          "description": "粉丝数。"
+                        },
+                        "red_id": {
+                          "type": "string",
+                          "description": "小红书ID。"
+                        },
+                        "share_info": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string",
+                              "description": "分享标题。"
+                            },
+                            "content": {
+                              "type": "string",
+                              "description": "分享内容。"
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "content"
+                          ],
+                          "description": "分享信息。"
+                        },
+                        "interactions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "description": "互动类型（如 follows, fans, interaction）。"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "互动名称（如 关注, 粉丝, 获赞与收藏）。"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "description": "互动计数。"
+                              },
+                              "is_private": {
+                                "type": "boolean",
+                                "description": "是否私密。"
+                              },
+                              "toast": {
+                                "type": "string",
+                                "description": "提示信息。"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "name",
+                              "count",
+                              "is_private",
+                              "toast"
+                            ]
+                          },
+                          "description": "用户互动信息列表。"
+                        },
+                        "share_info_v2": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string",
+                              "description": "V2版分享标题。"
+                            },
+                            "content": {
+                              "type": "string",
+                              "description": "V2版分享内容。"
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "content"
+                          ],
+                          "description": "V2版分享信息。"
+                        },
+                        "user_role_type": {
+                          "type": "integer",
+                          "description": "用户角色类型。"
+                        },
+                        "tags": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "icon": {
+                                "type": "string",
+                                "description": "标签图标URL。"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "标签名称。"
+                              },
+                              "tag_type": {
+                                "type": "string",
+                                "description": "标签类型。"
+                              }
+                            },
+                            "required": [
+                              "icon",
+                              "name",
+                              "tag_type"
+                            ]
+                          },
+                          "description": "用户标签列表。"
+                        },
+                        "location_jump": {
+                          "type": "boolean",
+                          "description": "位置跳转状态。"
+                        },
+                        "collected_notes_num": {
+                          "type": "integer",
+                          "description": "收藏的笔记数量。"
+                        },
+                        "collected_product_num": {
+                          "type": "integer",
+                          "description": "收藏的商品数量。"
+                        },
+                        "note_num_stat": {
+                          "type": "object",
+                          "properties": {
+                            "posted": {
+                              "type": "integer",
+                              "description": "已发布笔记数。"
+                            },
+                            "liked": {
+                              "type": "integer",
+                              "description": "获赞数。"
+                            },
+                            "collected": {
+                              "type": "integer",
+                              "description": "被收藏数。"
+                            }
+                          },
+                          "required": [
+                            "posted",
+                            "liked",
+                            "collected"
+                          ],
+                          "description": "笔记数量统计。"
+                        },
+                        "default_collection_tab": {
+                          "type": "string",
+                          "description": "默认收藏标签页。"
+                        },
+                        "level": {
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "integer",
+                              "description": "用户等级编号。"
+                            },
+                            "image_link": {
+                              "type": "string",
+                              "description": "等级图片链接。"
+                            }
+                          },
+                          "required": [
+                            "number",
+                            "image_link"
+                          ],
+                          "description": "用户等级信息。"
+                        },
+                        "location": {
+                          "type": "string",
+                          "description": "用户位置信息。"
+                        },
+                        "tab_visible": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": "boolean",
+                              "description": "笔记标签是否可见。"
+                            },
+                            "collect": {
+                              "type": "boolean",
+                              "description": "收藏标签是否可见。"
+                            },
+                            "like": {
+                              "type": "boolean",
+                              "description": "点赞标签是否可见。"
+                            },
+                            "seed": {
+                              "type": "boolean",
+                              "description": "种草标签是否可见。"
+                            }
+                          },
+                          "required": [
+                            "note",
+                            "collect",
+                            "like",
+                            "seed"
+                          ],
+                          "description": "标签可见性设置。"
+                        },
+                        "red_official_verify_base_info": {
+                          "type": "string",
+                          "description": "小红书官方认证基础信息。"
+                        },
+                        "real_name_deep_target": {
+                          "type": "integer",
+                          "description": "实名深度目标。"
+                        },
+                        "tab_public": {
+                          "type": "object",
+                          "properties": {
+                            "collection": {
+                              "type": "boolean",
+                              "description": "收藏是否公开。"
+                            },
+                            "collection_note": {
+                              "type": "boolean",
+                              "description": "收藏笔记是否公开。"
+                            },
+                            "collection_board": {
+                              "type": "boolean",
+                              "description": "收藏画板是否公开。"
+                            },
+                            "seed": {
+                              "type": "boolean",
+                              "description": "种草是否公开。"
+                            }
+                          },
+                          "required": [
+                            "collection",
+                            "collection_note",
+                            "collection_board",
+                            "seed"
+                          ],
+                          "description": "标签公开性设置。"
+                        },
+                        "fstatus": {
+                          "type": "string",
+                          "description": "关注状态（如 none）。"
+                        },
+                        "user_desc_info": {
+                          "type": "object",
+                          "properties": {
+                            "desc": {
+                              "type": "string",
+                              "description": "用户描述。"
+                            },
+                            "desc_at_users": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "user_id": {
+                                    "type": "string",
+                                    "description": "被提及用户ID。"
+                                  },
+                                  "nickname": {
+                                    "type": "string",
+                                    "description": "被提及用户昵称。"
+                                  }
+                                },
+                                "required": [
+                                  "user_id",
+                                  "nickname"
+                                ]
+                              },
+                              "description": "描述中@的用户列表。"
+                            },
+                            "desc_with_placeholder": {
+                              "type": "string",
+                              "description": "带占位符的描述。"
+                            },
+                            "desc_keywords_switch": {
+                              "type": "boolean",
+                              "description": "描述关键词开关。"
+                            }
+                          },
+                          "required": [
+                            "desc",
+                            "desc_at_users",
+                            "desc_with_placeholder",
+                            "desc_keywords_switch"
+                          ],
+                          "description": "用户描述详细信息。"
+                        }
+                      },
+                      "required": [
+                        "liked",
+                        "nickname",
+                        "red_club_info",
+                        "show_extra_info_button",
+                        "identity_label_migrated",
+                        "hula_tabs",
+                        "collected",
+                        "collected_tags_num",
+                        "collected_book_num",
+                        "desc_at_users",
+                        "real_name_info",
+                        "imageb",
+                        "images",
+                        "gender",
+                        "recommend_info_icon",
+                        "red_official_verify_type",
+                        "ip_location",
+                        "zhong_tong_bar_info",
+                        "collected_brand_num",
+                        "remark_name",
+                        "avatar_like_status",
+                        "avatar_pendant",
+                        "follows",
+                        "nboards",
+                        "collected_poi_num",
+                        "userid",
+                        "community_rule_url",
+                        "seller_info",
+                        "share_link",
+                        "red_official_verify_content",
+                        "is_recommend_level_illegal",
+                        "identity_deeplink",
+                        "blocking",
+                        "user_widget_switch",
+                        "sec_account_deeplink",
+                        "desc",
+                        "recommend_info",
+                        "collected_movie_num",
+                        "result",
+                        "ndiscovery",
+                        "red_official_verified",
+                        "blocked",
+                        "is_login_user_pro_account",
+                        "banner_info",
+                        "fans",
+                        "red_id",
+                        "share_info",
+                        "interactions",
+                        "share_info_v2",
+                        "user_role_type",
+                        "tags",
+                        "location_jump",
+                        "collected_notes_num",
+                        "collected_product_num",
+                        "note_num_stat",
+                        "default_collection_tab",
+                        "level",
+                        "location",
+                        "tab_visible",
+                        "red_official_verify_base_info",
+                        "real_name_deep_target",
+                        "tab_public",
+                        "fstatus",
+                        "user_desc_info"
+                      ],
+                      "description": "用户资料数据主体。"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "description": "小红书用户资料 API (V3) 响应体结构。"
+                },
+                "example": {
+                  "code": 0,
+                  "data": {
+                    "liked": 65447,
+                    "nickname": "是六金呀～",
+                    "red_club_info": {
+                      "red_club_url": "https://www.xiaohongshu.com/store/mc/landing",
+                      "redclubscore": 0,
+                      "red_club": false,
+                      "red_club_level": 0
+                    },
+                    "show_extra_info_button": false,
+                    "identity_label_migrated": false,
+                    "hula_tabs": {
+                      "all_show_tab_config": [
+                        {
+                          "tab_name": "笔记",
+                          "tab_index_weight": 0,
+                          "tab_id": "note"
+                        }
+                      ],
+                      "tab_id_selected": "note"
+                    },
+                    "collected": 15725,
+                    "collected_tags_num": 0,
+                    "collected_book_num": 0,
+                    "desc_at_users": [
+                      {
+                        "id": "55e54f003397db29780ea7ba",
+                        "nickname": "星星泡面"
+                      }
+                    ],
+                    "real_name_info": "",
+                    "imageb": "https://sns-avatar-qc.xhscdn.com/avatar/63d36aae9a0594dbc226012e.jpg?imageView2/2/w/540/format/webp",
+                    "images": "https://sns-avatar-qc.xhscdn.com/avatar/63d36aae9a0594dbc226012e.jpg?imageView2/2/w/360/format/webp",
+                    "gender": 1,
+                    "recommend_info_icon": "",
+                    "red_official_verify_type": 0,
+                    "ip_location": "广东",
+                    "zhong_tong_bar_info": {
+                      "conversions": []
+                    },
+                    "collected_brand_num": 0,
+                    "remark_name": "",
+                    "avatar_like_status": false,
+                    "avatar_pendant": {
+                      "current_user_pendant": false,
+                      "current_user_pet": false
+                    },
+                    "follows": 29,
+                    "nboards": 0,
+                    "collected_poi_num": 0,
+                    "userid": "5c2f338a000000000701e1c6",
+                    "community_rule_url": "https://www.xiaohongshu.com/user/community-rule",
+                    "seller_info": {
+                      "tab_goods_api_version": 1,
+                      "tab_code_names": [],
+                      "is_tab_goods_first": true
+                    },
+                    "share_link": "https://www.xiaohongshu.com/user/profile/5c2f338a000000000701e1c6?xsec_token=YBwVNAUpVNP86CtEIG-rI9HfjY8EpMRxv24xns7CuwW80=&xsec_source=app_share",
+                    "red_official_verify_content": "",
+                    "is_recommend_level_illegal": false,
+                    "identity_deeplink": "xhsdiscover://rn/app-settings/official/certification/details?type=2&user_id=5c2f338a000000000701e1c6&is_mcn=false",
+                    "blocking": false,
+                    "user_widget_switch": false,
+                    "sec_account_deeplink": "xhsdiscover://rn/accounts/account-detail?targetId=5c2f338a000000000701e1c6&new_page_exp=1",
+                    "desc": "162/110\nhi看@星星泡面 置顶",
+                    "recommend_info": "",
+                    "collected_movie_num": 0,
+                    "result": {
+                      "code": 0,
+                      "message": "success",
+                      "success": true
+                    },
+                    "ndiscovery": 270,
+                    "red_official_verified": false,
+                    "blocked": false,
+                    "is_login_user_pro_account": false,
+                    "banner_info": {
+                      "image": "http://sns-avatar-qc.rednotecdn.com/user_banner/6499c049-b152-3c0e-8e55-1b9c463df303?imageView2/2/w/540/format/jpg&ap=28&sc=USR_BG&src=A",
+                      "bg_color": "2e3943",
+                      "like_status": false
+                    },
+                    "fans": 21263,
+                    "red_id": "531915550",
+                    "share_info": {
+                      "title": "是六金呀～",
+                      "content": "162/110\nhi看@星星泡面 置顶"
+                    },
+                    "interactions": [
+                      {
+                        "type": "follows",
+                        "name": "关注",
+                        "count": 29,
+                        "is_private": true,
+                        "toast": "该用户已设置关注列表不可见"
+                      },
+                      {
+                        "is_private": true,
+                        "toast": "该用户已设置粉丝列表不可见",
+                        "type": "fans",
+                        "name": "粉丝",
+                        "count": 21263
+                      },
+                      {
+                        "is_private": false,
+                        "toast": "",
+                        "type": "interaction",
+                        "name": "获赞与收藏",
+                        "count": 81172
+                      }
+                    ],
+                    "share_info_v2": {
+                      "title": "@是六金呀～的个人主页",
+                      "content": "粉丝: 2.1万\n获赞与收藏: 8.1万"
+                    },
+                    "user_role_type": 0,
+                    "tags": [
+                      {
+                        "icon": "http://ci.xiaohongshu.com/icons/user/gender-female-v1.png",
+                        "name": "28岁",
+                        "tag_type": "info"
+                      }
+                    ],
+                    "location_jump": false,
+                    "collected_notes_num": 0,
+                    "collected_product_num": 0,
+                    "note_num_stat": {
+                      "posted": 270,
+                      "liked": 65447,
+                      "collected": 15725
+                    },
+                    "default_collection_tab": "note",
+                    "level": {
+                      "number": 0,
+                      "image_link": ""
+                    },
+                    "location": "",
+                    "tab_visible": {
+                      "note": true,
+                      "collect": false,
+                      "like": false,
+                      "seed": true
+                    },
+                    "red_official_verify_base_info": "",
+                    "real_name_deep_target": 1,
+                    "tab_public": {
+                      "collection": false,
+                      "collection_note": true,
+                      "collection_board": true,
+                      "seed": true
+                    },
+                    "fstatus": "none",
+                    "user_desc_info": {
+                      "desc": "162/110\nhi看@星星泡面 置顶",
+                      "desc_at_users": [
+                        {
+                          "user_id": "55e54f003397db29780ea7ba",
+                          "nickname": "星星泡面"
+                        }
+                      ],
+                      "desc_with_placeholder": "162/110\nhi看@星星泡面 置顶",
+                      "desc_keywords_switch": true
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/xiaohongshu/get-note-detail/v1": {
+      "get": {
+        "summary": "小红书笔记详情 API (V1)",
+        "deprecated": false,
+        "description": "获取小红书（RedNote）笔记详情数据，包括媒体和互动指标，用于内容分析、归档和活动研究。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "此 API 服务的访问令牌",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "noteId",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "小红书笔记唯一标识符",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应状态码，0 表示成功"
+                    },
+                    "data": {
+                      "type": "array",
+                      "description": "笔记详情数据列表",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "user": {
+                            "type": "object",
+                            "description": "笔记作者用户信息",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "description": "用户名"
+                              },
+                              "nickname": {
+                                "type": "string",
+                                "description": "用户昵称"
+                              },
+                              "image": {
+                                "type": "string",
+                                "description": "用户头像 URL"
+                              },
+                              "id": {
+                                "type": "string",
+                                "description": "用户唯一 ID"
+                              },
+                              "userid": {
+                                "type": "string",
+                                "description": "用户 ID（同 id）"
+                              },
+                              "red_id": {
+                                "type": "string",
+                                "description": "小红书用户 ID"
+                              },
+                              "followed": {
+                                "type": "boolean",
+                                "description": "当前用户是否已关注该作者"
+                              },
+                              "fstatus": {
+                                "type": "string",
+                                "description": "关注状态"
+                              },
+                              "level": {
+                                "type": "object",
+                                "properties": {
+                                  "image": {
+                                    "type": "string",
+                                    "description": "用户等级图标 URL"
+                                  }
+                                }
+                              },
+                              "track_duration": {
+                                "type": "integer",
+                                "description": "跟踪时长（保留字段）"
+                              },
+                              "red_official_verify_type": {
+                                "type": "integer",
+                                "description": "官方认证类型"
+                              },
+                              "show_red_official_verify_icon": {
+                                "type": "boolean",
+                                "description": "是否显示官方认证图标"
+                              },
+                              "red_official_verified": {
+                                "type": "boolean",
+                                "description": "是否官方认证"
+                              }
+                            }
+                          },
+                          "note_list": {
+                            "type": "array",
+                            "description": "笔记列表（通常只包含一条）",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "description": "笔记唯一 ID"
+                                },
+                                "title": {
+                                  "type": "string",
+                                  "description": "笔记标题"
+                                },
+                                "desc": {
+                                  "type": "string",
+                                  "description": "笔记正文内容"
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "description": "笔记类型（如 'video', 'image'）"
+                                },
+                                "time": {
+                                  "type": "integer",
+                                  "description": "发布时间戳（秒）"
+                                },
+                                "ip_location": {
+                                  "type": "string",
+                                  "description": "IP 所属地（如 '浙江'）"
+                                },
+                                "images_list": {
+                                  "type": "array",
+                                  "description": "图片列表",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "url": {
+                                        "type": "string",
+                                        "description": "图片展示 URL（带缩略处理）"
+                                      },
+                                      "original": {
+                                        "type": "string",
+                                        "description": "原始图片 URL"
+                                      },
+                                      "width": {
+                                        "type": "integer",
+                                        "description": "图片宽度"
+                                      },
+                                      "height": {
+                                        "type": "integer",
+                                        "description": "图片高度"
+                                      },
+                                      "index": {
+                                        "type": "integer",
+                                        "description": "图片序号"
+                                      },
+                                      "fileid": {
+                                        "type": "string",
+                                        "description": "文件唯一 ID"
+                                      },
+                                      "url_multi_level": {
+                                        "type": "object",
+                                        "properties": {
+                                          "low": {
+                                            "type": "string",
+                                            "description": "低清图 URL"
+                                          },
+                                          "medium": {
+                                            "type": "string",
+                                            "description": "中清图 URL"
+                                          },
+                                          "high": {
+                                            "type": "string",
+                                            "description": "高清图 URL"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "liked_count": {
+                                  "type": "integer",
+                                  "description": "点赞数"
+                                },
+                                "collected_count": {
+                                  "type": "integer",
+                                  "description": "收藏数"
+                                },
+                                "comments_count": {
+                                  "type": "integer",
+                                  "description": "评论数"
+                                },
+                                "shared_count": {
+                                  "type": "integer",
+                                  "description": "分享数"
+                                },
+                                "view_count": {
+                                  "type": "integer",
+                                  "description": "阅读数（部分接口可能为 0）"
+                                },
+                                "liked": {
+                                  "type": "boolean",
+                                  "description": "当前用户是否已点赞"
+                                },
+                                "collected": {
+                                  "type": "boolean",
+                                  "description": "当前用户是否已收藏"
+                                },
+                                "hash_tag": {
+                                  "type": "array",
+                                  "description": "话题标签列表",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "话题 ID"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "description": "话题名称"
+                                      },
+                                      "type": {
+                                        "type": "string",
+                                        "description": "标签类型（如 'topic'）"
+                                      },
+                                      "link": {
+                                        "type": "string",
+                                        "description": "话题跳转链接"
+                                      }
+                                    }
+                                  }
+                                },
+                                "topics": {
+                                  "type": "array",
+                                  "description": "结构化话题信息",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "话题 ID"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "description": "话题名称"
+                                      },
+                                      "image": {
+                                        "type": "string",
+                                        "description": "话题封面图"
+                                      },
+                                      "link": {
+                                        "type": "string",
+                                        "description": "话题链接"
+                                      }
+                                    }
+                                  }
+                                },
+                                "ats": {
+                                  "type": "array",
+                                  "description": "@ 提及的用户列表",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "被提及用户 ID"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "description": "被提及用户名"
+                                      },
+                                      "nickname": {
+                                        "type": "string",
+                                        "description": "被提及用户昵称"
+                                      }
+                                    }
+                                  }
+                                },
+                                "share_info": {
+                                  "type": "object",
+                                  "description": "分享相关信息",
+                                  "properties": {
+                                    "link": {
+                                      "type": "string",
+                                      "description": "笔记分享链接"
+                                    },
+                                    "title": {
+                                      "type": "string",
+                                      "description": "分享标题"
+                                    },
+                                    "content": {
+                                      "type": "string",
+                                      "description": "分享文案"
+                                    },
+                                    "image": {
+                                      "type": "string",
+                                      "description": "分享封面图"
+                                    }
+                                  }
+                                },
+                                "mini_program_info": {
+                                  "type": "object",
+                                  "description": "微信小程序分享信息",
+                                  "properties": {
+                                    "title": {
+                                      "type": "string",
+                                      "description": "小程序标题"
+                                    },
+                                    "desc": {
+                                      "type": "string",
+                                      "description": "小程序描述"
+                                    },
+                                    "webpage_url": {
+                                      "type": "string",
+                                      "description": "网页 URL"
+                                    },
+                                    "thumb": {
+                                      "type": "string",
+                                      "description": "小程序封面图"
+                                    }
+                                  }
+                                },
+                                "native_voice_info": {
+                                  "type": "object",
+                                  "description": "原声音频信息（适用于视频笔记）",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string",
+                                      "description": "音频名称"
+                                    },
+                                    "desc": {
+                                      "type": "string",
+                                      "description": "音频描述"
+                                    },
+                                    "duration": {
+                                      "type": "integer",
+                                      "description": "音频时长（毫秒）"
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "description": "音频文件 URL"
+                                    },
+                                    "cover": {
+                                      "type": "string",
+                                      "description": "音频封面图"
+                                    }
+                                  }
+                                },
+                                "widgets_context": {
+                                  "type": "string",
+                                  "description": "组件上下文（JSON 字符串，含视频、音频等元数据）"
+                                },
+                                "text_language_code": {
+                                  "type": "string",
+                                  "description": "文本语言代码（如 'zh'）"
+                                },
+                                "model_type": {
+                                  "type": "string",
+                                  "description": "模型类型（如 'note'）"
+                                },
+                                "privacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "integer",
+                                      "description": "隐私类型"
+                                    }
+                                  }
+                                },
+                                "media_save_config": {
+                                  "type": "object",
+                                  "properties": {
+                                    "disable_save": {
+                                      "type": "boolean",
+                                      "description": "是否禁止保存媒体"
+                                    },
+                                    "disable_watermark": {
+                                      "type": "boolean",
+                                      "description": "是否禁用水印"
+                                    }
+                                  }
+                                },
+                                "function_switch": {
+                                  "type": "array",
+                                  "description": "功能开关列表",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "type": "string",
+                                        "description": "功能类型（如 'video_download'）"
+                                      },
+                                      "enable": {
+                                        "type": "boolean",
+                                        "description": "是否启用"
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "description": "禁用原因"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "comment_list": {
+                            "type": "array",
+                            "description": "评论列表（本接口通常为空，需调用评论接口获取）",
+                            "items": {
+                              "type": "object",
+                              "properties": {}
+                            }
+                          },
+                          "track_id": {
+                            "type": "string",
+                            "description": "追踪 ID"
+                          },
+                          "model_type": {
+                            "type": "string",
+                            "description": "模型类型"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "code": 0,
+                  "data": [
+                    {
+                      "user": {
+                        "name": "风草",
+                        "image": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31fipps8cg66g5n684dak6j4mlhbrfio?imageView2/2/w/120/format/jpg",
+                        "followed": false,
+                        "nickname": "风草",
+                        "red_official_verify_type": 0,
+                        "show_red_official_verify_icon": false,
+                        "red_official_verified": false,
+                        "id": "5cc823550000000010034c96",
+                        "fstatus": "none",
+                        "level": {
+                          "image": ""
+                        },
+                        "userid": "5cc823550000000010034c96",
+                        "track_duration": 0,
+                        "red_id": "518955047"
+                      },
+                      "note_list": [
+                        {
+                          "ip_location": "浙江",
+                          "hash_tag": [
+                            {
+                              "record_count": 0,
+                              "record_unit": "",
+                              "name": "我是春节主理人",
+                              "link": "xhsdiscover://rn/sns-discover/topic/immersive?id=696a7c8301b4000000000001&page_source=note_feed.click_new_big",
+                              "record_emoji": "",
+                              "current_score": 0,
+                              "bizId": "",
+                              "tag_hint": "",
+                              "id": "696a7c83000000001b01014c",
+                              "type": "topic"
+                            },
+                            {
+                              "id": "696f9b5e000000001c0013e2",
+                              "name": "咔嚓一张新年照",
+                              "type": "topic",
+                              "record_emoji": "",
+                              "link": "xhsdiscover://rn/sns-discover/topic/immersive?id=696f9b5e01c0000000000005&page_source=note_feed.click_new_big",
+                              "record_count": 0,
+                              "record_unit": "",
+                              "current_score": 0,
+                              "bizId": "",
+                              "tag_hint": ""
+                            },
+                            {
+                              "id": "5c2372ac000000000a03c2b9",
+                              "record_emoji": "",
+                              "tag_hint": "",
+                              "record_count": 0,
+                              "record_unit": "",
+                              "current_score": 0,
+                              "bizId": "",
+                              "name": "新年写真",
+                              "type": "topic",
+                              "link": "xhsdiscover://rn/sns-discover/topic/normal?id=5c2372ac7a9eab0001d89a13&page_source=note_feed.click_new_big"
+                            },
+                            {
+                              "current_score": 0,
+                              "bizId": "",
+                              "id": "5bf8bd51e9a6d80001ba932c",
+                              "type": "topic",
+                              "link": "xhsdiscover://rn/sns-discover/topic/normal?id=5bf8bd519baeea0001ac42d8&page_source=note_feed.click_new_big",
+                              "record_emoji": "",
+                              "record_unit": "",
+                              "name": "国风",
+                              "record_count": 0,
+                              "tag_hint": ""
+                            },
+                            {
+                              "name": "拍照姿势不重样",
+                              "type": "topic",
+                              "link": "xhsdiscover://rn/sns-discover/topic/normal?id=5ad5d3e0ec9d136f795dc910&page_source=note_feed.click_new_big",
+                              "record_count": 0,
+                              "record_unit": "",
+                              "current_score": 0,
+                              "tag_hint": "",
+                              "id": "5ad5d27781f6d13b516564e9",
+                              "bizId": "",
+                              "record_emoji": ""
+                            }
+                          ],
+                          "user": {
+                            "followed": false,
+                            "red_id": "518955047",
+                            "nickname": "风草",
+                            "red_official_verify_type": 0,
+                            "show_red_official_verify_icon": false,
+                            "userid": "5cc823550000000010034c96",
+                            "level": {
+                              "image": ""
+                            },
+                            "id": "5cc823550000000010034c96",
+                            "image": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31fipps8cg66g5n684dak6j4mlhbrfio?imageView2/2/w/120/format/jpg",
+                            "red_official_verified": false,
+                            "track_duration": 0,
+                            "fstatus": "none",
+                            "name": "风草"
+                          },
+                          "comments_count": 84,
+                          "head_tags": [],
+                          "liked_users": [],
+                          "foot_tags": [],
+                          "media_save_config": {
+                            "disable_watermark": false,
+                            "disable_weibo_cover": false,
+                            "disable_save": false
+                          },
+                          "biz_map": {},
+                          "images_list": [
+                            {
+                              "original": "https://sns-i10.rednotecdn.com/1040g00831sd37bs2lk405n684dak6j4m6ekoci0?imageView2/2/w/5000/h/5000/format/heif/q/56&redImage/frame/0&ap=1&sc=V_ORG&sign=f84261bfe2427b601718db89f70ebb59&t=69aede95&src=A",
+                              "longitude": 0,
+                              "latitude": 0,
+                              "scale_to_large": 4,
+                              "url": "https://sns-i10.rednotecdn.com/1040g00831sd37bs2lk405n684dak6j4m6ekoci0?imageView2/2/w/576/format/heif/q/58|imageMogr2/strip&redImage/frame/0/enhance/4&ap=1&sc=V_PRV&sign=f84261bfe2427b601718db89f70ebb59&t=69aede95&src=A",
+                              "width": 1080,
+                              "index": 0,
+                              "trace_id": "1040g00831sd37bs2lk405n684dak6j4m6ekoci0",
+                              "text_intention": 0,
+                              "fileid": "1040g00831sd37bs2lk405n684dak6j4m6ekoci0",
+                              "url_multi_level": {
+                                "low": "https://sns-i10.rednotecdn.com/1040g00831sd37bs2lk405n684dak6j4m6ekoci0?imageView2/2/w/576/format/heif/q/75|imageMogr2/strip&redImage/frame/0/enhance/4&ap=1&sc=V_PRV&sign=f84261bfe2427b601718db89f70ebb59&t=69aede95&src=A",
+                                "medium": "https://sns-i10.rednotecdn.com/1040g00831sd37bs2lk405n684dak6j4m6ekoci0?imageView2/2/w/576/format/heif/q/75|imageMogr2/strip&redImage/frame/0/enhance/4&ap=1&sc=V_PRV&sign=f84261bfe2427b601718db89f70ebb59&t=69aede95&src=A",
+                                "high": "https://sns-i10.rednotecdn.com/1040g00831sd37bs2lk405n684dak6j4m6ekoci0?imageView2/2/w/576/format/heif/q/75|imageMogr2/strip&redImage/frame/0/enhance/4&ap=1&sc=V_PRV&sign=f84261bfe2427b601718db89f70ebb59&t=69aede95&src=A"
+                              },
+                              "need_load_original_image": true,
+                              "origin_img": {
+                                "height": 1920,
+                                "size": 0,
+                                "width": 1080
+                              },
+                              "height": 1920
+                            }
+                          ],
+                          "time": 1770696804,
+                          "mini_program_info": {
+                            "user_name": "gh_52be748ce5b7",
+                            "path": "pages/main/home/index?redirect_path=%2Fpages%2Fmain%2Fnote%2Findex%3Fxsec_source%3Dapp_share%26id%3D698ab064000000001503876d%26type%3Dvideo%26xsec_token%3DCBTVMpyskaCdfD88YIySqnm4XGnFXFQGsDjD_OI1aB3GE%3D",
+                            "title": "@风草 发了一篇笔记，快点来看吧！",
+                            "desc": "和@小羊崽吃了吗 在杭州街拍新年写真，也是第一次尝试这种国潮拍法，拍得特别开心！拍照动作可参考哦！#我是春节主理人",
+                            "webpage_url": "https://www.xiaohongshu.com/discovery/item/698ab064000000001503876d?xsec_source=app_share",
+                            "thumb": "http://sns-img-hw.xhscdn.com/1040g00831sd37bs2lk405n684dak6j4m6ekoci0?imageView2/2/w/540/format/jpg/q/75",
+                            "share_title": "@风草 发了一篇笔记，快点来看吧！"
+                          },
+                          "enable_brand_lottery": false,
+                          "topics": [
+                            {
+                              "business_type": 0,
+                              "id": "696a7c83000000001b01014c",
+                              "name": "我是春节主理人",
+                              "image": "http://ci.xiaohongshu.com/fd75707a-37f8-45ad-b7a7-0feaf36e9cad@r_120w_120h.jpg",
+                              "link": "xhsdiscover://topic/v2/696a7c8301b4000000000001?page_source=note_feed.click_new_big",
+                              "activity_online": false,
+                              "style": 0,
+                              "discuss_num": 0
+                            }
+                          ],
+                          "collected_count": 247,
+                          "shared_count": 149,
+                          "enable_fls_related_cards": false,
+                          "privacy": {
+                            "type": 0,
+                            "show_tips": false,
+                            "nick_names": ""
+                          },
+                          "use_water_color": false,
+                          "widgets_groups": [
+                            [
+                              "guos_test",
+                              "note_next_step",
+                              "second_jump_bar",
+                              "cooperate_binds",
+                              "note_collection",
+                              "rec_next_infos",
+                              "image_stickers",
+                              "image_filters",
+                              "product_review",
+                              "related_search",
+                              "cooperate_comment_component",
+                              "image_goods_cards",
+                              "ads_goods_cards",
+                              "ads_comment_component",
+                              "goods_card_v2",
+                              "image_template",
+                              "buyable_goods_card_v2",
+                              "ads_engage_bar",
+                              "challenge_card",
+                              "cooperate_engage_bar",
+                              "guide_post",
+                              "pgy_comment_component",
+                              "pgy_engage_bar",
+                              "bar_below_image",
+                              "aigc_collection",
+                              "co_produce",
+                              "widgets_ndb",
+                              "next_note_guide",
+                              "pgy_bbc_exp",
+                              "async_group",
+                              "super_activity",
+                              "widgets_enhance",
+                              "music_player",
+                              "soundtrack_player"
+                            ],
+                            [
+                              "guos_test",
+                              "vote_stickers",
+                              "bullet_comment_lead",
+                              "note_search_box",
+                              "interact_pk",
+                              "interact_vote",
+                              "guide_heuristic",
+                              "share_to_msg",
+                              "follow_guide",
+                              "note_share_prompt_v1",
+                              "sync_group",
+                              "group_share",
+                              "share_guide_bubble",
+                              "widgets_share",
+                              "guide_navigator"
+                            ]
+                          ],
+                          "note_text_press_options": [
+                            {
+                              "key": "copy",
+                              "extra": ""
+                            }
+                          ],
+                          "liked": false,
+                          "long_press_share_info": {
+                            "content": "",
+                            "title": "",
+                            "is_star": false,
+                            "block_private_msg": false,
+                            "show_wechat_tag": false,
+                            "function_entries": [
+                              {
+                                "type": "image_download"
+                              }
+                            ],
+                            "guide_audited": false
+                          },
+                          "goods_info": {},
+                          "content_trans_info": {
+                            "strategy": 10
+                          },
+                          "qq_mini_program_info": {
+                            "desc": "和@小羊崽吃了吗 在杭州街拍新年写真，也是第一次尝试这种国潮拍法，拍得特别开心！拍照动作可参考哦！#我是春节主理人",
+                            "webpage_url": "https://www.xiaohongshu.com/discovery/item/698ab064000000001503876d?xsec_source=app_share",
+                            "thumb": "http://sns-img-hw.xhscdn.com/1040g00831sd37bs2lk405n684dak6j4m6ekoci0?imageView2/2/w/540/format/jpg/q/75",
+                            "share_title": "@风草 发了一篇超赞的笔记，快点来看！",
+                            "user_name": "gh_66c53d495417",
+                            "path": "pages/main/note/index?xsec_source=app_share&id=698ab064000000001503876d&type=video",
+                            "title": "@风草 发了一篇超赞的笔记，快点来看！"
+                          },
+                          "feedback_info": {
+                            "dislike_status": 0
+                          },
+                          "sticky": false,
+                          "red_envelope_note": false,
+                          "enable_co_produce": false,
+                          "last_update_time": 0,
+                          "share_info": {
+                            "link": "https://www.xiaohongshu.com/discovery/item/698ab064000000001503876d?share_from_user_hidden=true&xsec_source=app_share&type=video&author_share=1",
+                            "title": "国潮才是永恒审美！新年写真我太想进步了",
+                            "is_star": false,
+                            "block_private_msg": false,
+                            "function_entries": [
+                              {
+                                "type": "generate_image"
+                              },
+                              {
+                                "type": "copy_link"
+                              },
+                              {
+                                "type": "heat_for_author"
+                              },
+                              {
+                                "type": "video_speed"
+                              },
+                              {
+                                "type": "dislike"
+                              },
+                              {
+                                "type": "report"
+                              },
+                              {
+                                "type": "video_feedback"
+                              }
+                            ],
+                            "wechat_share_desc": "@风草 的笔记\n149人分享",
+                            "content": "和@小羊崽吃了吗 在杭州街拍新年写真，也是第一次尝试这种国潮拍法，拍得特别开心！拍照动作可参考哦！#我是春节主理人",
+                            "image": "http://sns-img-hw.xhscdn.com/1040g00831sd37bs2lk405n684dak6j4m6ekoci0?imageView2/2/w/360/format/jpg/q/75",
+                            "show_wechat_tag": false,
+                            "guide_audited": true
+                          },
+                          "need_product_review": false,
+                          "has_co_produce": false,
+                          "function_switch": [
+                            {
+                              "type": "video_download",
+                              "enable": false,
+                              "reason": "作者已关闭下载权限，无法保存"
+                            }
+                          ],
+                          "liked_count": 689,
+                          "desc": "和@小羊崽吃了吗 在杭州街拍新年写真，也是第一次尝试这种国潮拍法，拍得特别开心！拍照动作可参考哦！#我是春节主理人[话题]# #咔嚓一张新年照[话题]# #新年写真[话题]# #国风[话题]# #拍照姿势不重样[话题]#",
+                          "view_count": 0,
+                          "need_next_step": false,
+                          "type": "video",
+                          "seeded": false,
+                          "widgets_context": "{\"video\":true,\"origin_video_key\":\"\",\"flags\":{\"sound_track\":true},\"author_id\":\"5cc823550000000010034c96\",\"author_name\":\"风草\",\"note_sound_info\":{\"sound_id\":\"1146600070351388223\",\"name\":\"风草的原声\",\"desc\":\"@风草创作的原声\",\"duration\":46250,\"url\":\"http://sns-v10.rednotecdn.com/audio/1/02e98ab06689295a010370039c45c11f80_0.wav\",\"use_count\":1,\"subtitle\":\"风草的原声\",\"sound_bg_music_type\":3,\"cover\":\"https://thirdwx.qlogo.cn/mmopen/vi_32/Q0j4TwGTfTLfIDOibG8vpB5NLWeXWBJj9SfDCw19v4SGQGNOEA2s3A6vnYicl9jvpa4pmGb8uwoicIALSk5yiaLHDA/132\",\"creator\":\"5cc823550000000010034c96\"},\"q_task_id\":\"\",\"video_rec_bar_info\":\"\"}",
+                          "api_upgrade": -1,
+                          "native_voice_info": {
+                            "name": "风草的原声",
+                            "desc": "@风草创作的原声",
+                            "duration": 46250,
+                            "url": "http://sns-v10.rednotecdn.com/audio/1/02e98ab06689295a010370039c45c11f80_0.wav",
+                            "subtitle": "风草的原声",
+                            "sound_bg_music_type": 3,
+                            "sound_id": "1146600070351388223",
+                            "md5sum": "1f045bc1a69f1c19ed373ec5452d3da5",
+                            "use_count": 1,
+                            "cover": "https://thirdwx.qlogo.cn/mmopen/vi_32/Q0j4TwGTfTLfIDOibG8vpB5NLWeXWBJj9SfDCw19v4SGQGNOEA2s3A6vnYicl9jvpa4pmGb8uwoicIALSk5yiaLHDA/132",
+                            "optimize_exp_in_use_count": 0
+                          },
+                          "id": "698ab064000000001503876d",
+                          "ats": [
+                            {
+                              "name": "小羊崽吃了吗",
+                              "nickname": "小羊崽吃了吗",
+                              "show_red_official_verify_icon": false,
+                              "red_official_verified": false,
+                              "level": {
+                                "image": ""
+                              },
+                              "id": "5b100874f7e8b932e02cfc6d",
+                              "followed": false,
+                              "red_official_verify_type": 0,
+                              "track_duration": 0
+                            }
+                          ],
+                          "in_censor": false,
+                          "has_related_goods": false,
+                          "cooperate_binds": [],
+                          "title": "国潮才是永恒审美！新年写真我太想进步了",
+                          "collected": false,
+                          "seeded_count": 0,
+                          "share_code_flag": 0,
+                          "countdown": 0,
+                          "model_type": "note",
+                          "comment_prompt_config": {
+                            "placeholder_short": "说点什么...",
+                            "placeholder_long": "爱评论的人运气都不差",
+                            "forbidden_cmt_type": 0
+                          },
+                          "enable_fls_bridge_cards": false,
+                          "may_have_red_packet": false,
+                          "has_music": false,
+                          "text_language_code": "zh"
+                        }
+                      ],
+                      "comment_list": [],
+                      "track_id": "",
+                      "model_type": "note"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/xiaohongshu/search-note/v2": {
+      "get": {
+        "summary": "小红书笔记搜索 API (V2)",
+        "deprecated": false,
+        "description": "获取小红书（RedNote）笔记搜索数据，包括摘要、作者和媒体，用于话题发现。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "此 API 服务的访问令牌",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "搜索关键词",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "用于分页的页码，默认为 1",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "结果集的排序方式。可选值：general（综合排序）、popularity_descending（热度降序）、time_descending（时间降序）、comment_descending（评论数降序）、collect_descending（收藏数降序）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "noteType",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "笔记类型过滤器。可用值：_0（通用）、_1（视频）、_2（普通）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "noteTime",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "按发布时间筛选。可用值：Within one day（一天内）、Within a week（一周内）、Within half a year（半年内）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应状态码，0 表示成功"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "搜索结果数据主体",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "description": "搜索到的笔记列表",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "model_type": {
+                                "type": "string",
+                                "description": "模型类型，通常为 'note'"
+                              },
+                              "note": {
+                                "type": "object",
+                                "description": "笔记详细信息",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "笔记唯一 ID"
+                                  },
+                                  "desc": {
+                                    "type": "string",
+                                    "description": "笔记正文摘要"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "description": "笔记类型，如 'normal'（普通图文）"
+                                  },
+                                  "timestamp": {
+                                    "type": "integer",
+                                    "description": "笔记发布时间戳（秒）"
+                                  },
+                                  "update_time": {
+                                    "type": "integer",
+                                    "description": "笔记更新时间戳（毫秒）"
+                                  },
+                                  "liked_count": {
+                                    "type": "integer",
+                                    "description": "点赞数"
+                                  },
+                                  "collected_count": {
+                                    "type": "integer",
+                                    "description": "收藏数"
+                                  },
+                                  "comments_count": {
+                                    "type": "integer",
+                                    "description": "评论数"
+                                  },
+                                  "shared_count": {
+                                    "type": "integer",
+                                    "description": "分享数"
+                                  },
+                                  "liked": {
+                                    "type": "boolean",
+                                    "description": "当前用户是否已点赞"
+                                  },
+                                  "collected": {
+                                    "type": "boolean",
+                                    "description": "当前用户是否已收藏"
+                                  },
+                                  "niced": {
+                                    "type": "boolean",
+                                    "description": "是否被标记为“喜欢”（保留字段）"
+                                  },
+                                  "has_music": {
+                                    "type": "boolean",
+                                    "description": "是否包含音频"
+                                  },
+                                  "xsec_token": {
+                                    "type": "string",
+                                    "description": "小红书内部安全令牌，用于跳转"
+                                  },
+                                  "corner_tag_info": {
+                                    "type": "array",
+                                    "description": "角标标签信息（通常用于追踪或实验）",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "text": {
+                                          "type": "string",
+                                          "description": "标签文本（可能为加密字符串）"
+                                        },
+                                        "type": {
+                                          "type": "string",
+                                          "description": "标签类型"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "user": {
+                                    "type": "object",
+                                    "description": "作者信息",
+                                    "properties": {
+                                      "userid": {
+                                        "type": "string",
+                                        "description": "作者用户 ID"
+                                      },
+                                      "red_id": {
+                                        "type": "string",
+                                        "description": "小红书用户 ID"
+                                      },
+                                      "nickname": {
+                                        "type": "string",
+                                        "description": "作者昵称"
+                                      },
+                                      "images": {
+                                        "type": "string",
+                                        "description": "作者头像 URL（可能被截断）"
+                                      },
+                                      "followed": {
+                                        "type": "boolean",
+                                        "description": "是否已关注该作者"
+                                      },
+                                      "red_official_verified": {
+                                        "type": "boolean",
+                                        "description": "是否官方认证"
+                                      },
+                                      "show_red_official_verify_icon": {
+                                        "type": "boolean",
+                                        "description": "是否显示认证图标"
+                                      },
+                                      "red_official_verify_type": {
+                                        "type": "integer",
+                                        "description": "认证类型"
+                                      },
+                                      "track_duration": {
+                                        "type": "integer",
+                                        "description": "跟踪时长（保留字段）"
+                                      }
+                                    }
+                                  },
+                                  "images_list": {
+                                    "type": "array",
+                                    "description": "笔记封面/图片列表",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "url": {
+                                          "type": "string",
+                                          "description": "图片展示 URL（缩略图）"
+                                        },
+                                        "url_size_large": {
+                                          "type": "string",
+                                          "description": "大图 URL"
+                                        },
+                                        "original": {
+                                          "type": "string",
+                                          "description": "原始图 URL（可能为空）"
+                                        },
+                                        "fileid": {
+                                          "type": "string",
+                                          "description": "文件唯一 ID"
+                                        },
+                                        "width": {
+                                          "type": "integer",
+                                          "description": "图片宽度"
+                                        },
+                                        "height": {
+                                          "type": "integer",
+                                          "description": "图片高度"
+                                        },
+                                        "need_load_original_image": {
+                                          "type": "boolean",
+                                          "description": "是否需要加载原图"
+                                        },
+                                        "trace_id": {
+                                          "type": "string",
+                                          "description": "追踪 ID"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "cover_image_index": {
+                                    "type": "integer",
+                                    "description": "封面图在 images_list 中的索引"
+                                  },
+                                  "widgets_context": {
+                                    "type": "string",
+                                    "description": "组件上下文（JSON 字符串，含作者 ID、名称等）"
+                                  },
+                                  "geo_info": {
+                                    "type": "object",
+                                    "properties": {
+                                      "distance": {
+                                        "type": "string",
+                                        "description": "距离信息（通常为空）"
+                                      }
+                                    }
+                                  },
+                                  "interaction_area": {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string",
+                                        "description": "交互区域文本（如点赞数）"
+                                      },
+                                      "type": {
+                                        "type": "integer",
+                                        "description": "交互类型"
+                                      },
+                                      "status": {
+                                        "type": "boolean",
+                                        "description": "状态"
+                                      }
+                                    }
+                                  },
+                                  "note_attributes": {
+                                    "type": "array",
+                                    "description": "笔记属性标签（如广告、合作等）",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {}
+                                    }
+                                  },
+                                  "tag_info": {
+                                    "type": "object",
+                                    "properties": {
+                                      "title": {
+                                        "type": "string",
+                                        "description": "标签标题"
+                                      },
+                                      "type": {
+                                        "type": "string",
+                                        "description": "标签类型"
+                                      }
+                                    }
+                                  },
+                                  "advanced_widgets_groups": {
+                                    "type": "object",
+                                    "description": "高级组件分组（用于前端渲染）",
+                                    "properties": {}
+                                  },
+                                  "debug_info_str": {
+                                    "type": "string",
+                                    "description": "调试信息（通常为空）"
+                                  },
+                                  "last_update_time": {
+                                    "type": "integer",
+                                    "description": "最后更新时间（保留字段）"
+                                  },
+                                  "extract_text_enabled": {
+                                    "type": "integer",
+                                    "description": "是否启用文本提取（0/1）"
+                                  },
+                                  "result_from": {
+                                    "type": "string",
+                                    "description": "结果来源（通常为空）"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "query_type": {
+                          "type": "integer",
+                          "description": "查询类型（0 表示普通搜索）"
+                        },
+                        "query_intent": {
+                          "type": "object",
+                          "description": "搜索意图分析",
+                          "properties": {
+                            "goodsIntent": {
+                              "type": "integer",
+                              "description": "商品意图强度（数值越高越偏向商品）"
+                            },
+                            "search_ask_intent": {
+                              "type": "boolean",
+                              "description": "是否为问答类搜索"
+                            },
+                            "low_supply_intent": {
+                              "type": "boolean",
+                              "description": "是否为低供给意图"
+                            }
+                          }
+                        },
+                        "service_status": {
+                          "type": "string",
+                          "description": "服务状态（JSON 字符串，含耗时、区域等）"
+                        },
+                        "strategy_info": {
+                          "type": "object",
+                          "properties": {
+                            "query_can_guide_to_feed": {
+                              "type": "boolean",
+                              "description": "是否可引导至推荐流"
+                            },
+                            "query_average_impression_count": {
+                              "type": "integer",
+                              "description": "平均曝光量"
+                            }
+                          }
+                        },
+                        "search_request_id": {
+                          "type": "string",
+                          "description": "本次搜索的唯一请求 ID"
+                        },
+                        "is_broad_query": {
+                          "type": "boolean",
+                          "description": "是否为宽泛查询"
+                        },
+                        "dqa_authorized_user_by_shared": {
+                          "type": "boolean",
+                          "description": "是否通过分享授权 DQA 用户"
+                        },
+                        "show_single_col": {
+                          "type": "boolean",
+                          "description": "是否单列展示"
+                        },
+                        "ai_mode_enable": {
+                          "type": "boolean",
+                          "description": "是否启用 AI 模式"
+                        },
+                        "cur_cut_number": {
+                          "type": "integer",
+                          "description": "当前切分数"
+                        },
+                        "can_cut": {
+                          "type": "boolean",
+                          "description": "是否可切分"
+                        },
+                        "request_dqa": {
+                          "type": "integer",
+                          "description": "DQA 请求标志"
+                        },
+                        "request_dqa_instant": {
+                          "type": "boolean",
+                          "description": "是否即时 DQA 请求"
+                        },
+                        "dqa_instant_sid": {
+                          "type": "string",
+                          "description": "DQA 即时会话 ID"
+                        },
+                        "search_pull_down_opt_exp": {
+                          "type": "integer",
+                          "description": "下拉优化实验编号"
+                        },
+                        "search_dqa_new_page_exp": {
+                          "type": "integer",
+                          "description": "DQA 新页面实验编号"
+                        },
+                        "query_debug_info": {
+                          "type": "object",
+                          "properties": {
+                            "is_forbidden": {
+                              "type": "boolean",
+                              "description": "是否被禁止"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "code": 0,
+                  "data": {
+                    "items": [
+                      {
+                        "model_type": "note",
+                        "note": {
+                          "extract_text_enabled": 0,
+                          "nice_count": 0,
+                          "update_time": 1772963261000,
+                          "xsec_token": "YBtw6gvZIq7-ULy_Lt2R72ZheGwXy_ackAgZ_tUQf29go=",
+                          "interaction_area": {
+                            "text": "15",
+                            "type": 1,
+                            "status": false
+                          },
+                          "result_from": "",
+                          "type": "normal",
+                          "last_update_time": 0,
+                          "geo_info": {
+                            "distance": ""
+                          },
+                          "niced": false,
+                          "liked_count": 15,
+                          "corner_tag_info": [
+                            {
+                              "location": -1,
+                              "type": "ubt_sig_token",
+                              "icon": "",
+                              "text": "RAEKW4jTGbEtq0o0SM0BLG9Bqwn5t0uW/U5en9Ay3eOLTeRj09CE7PPMHORYNYaqNzAHnF908P1/UXS1oKWOz0EDuSfTJgash8",
+                              "text_en": "",
+                              "style": 0
+                            }
+                          ],
+                          "collected": false,
+                          "collected_count": 9,
+                          "timestamp": 1772861202,
+                          "user": {
+                            "followed": false,
+                            "red_official_verify_type": 0,
+                            "track_duration": 0,
+                            "show_red_official_verify_icon": false,
+                            "red_official_verified": false,
+                            "userid": "6276a4d10000000021026c1f",
+                            "red_id": "1527435277",
+                            "nickname": "郑州卖海信电视容声冰箱团购处",
+                            "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31gf10nru3s0g5ojmkj8ocr0v47fj5ro?imageView2/2/w/80/f..."
+                          },
+                          "has_music": false,
+                          "desc": "#海信洗衣机 这是海信全家筒·棉花糖U7S，一款全球首创的6合1热泵洗护站，主打“衣鞋同净、分区健康洗护”。 核心亮点",
+                          "tag_info": {
+                            "title": "",
+                            "type": ""
+                          },
+                          "cover_image_index": 0,
+                          "advanced_widgets_groups": {
+                            "groups": [
+                              {
+                                "mode": 1,
+                                "fetch_types": [
+                                  "guos_test"
+                                ]
+                              }
+                            ]
+                          },
+                          "id": "69abb712000000001600a32a",
+                          "images_list": [
+                            {
+                              "need_load_original_image": false,
+                              "fileid": "notes_uhdr/1040g3qg31tdcat495m005ojmkj8ocr0v9fjbf2g",
+                              "height": 5712,
+                              "width": 4284,
+                              "url": "https://sns-na-i8-a.xhscdn.com/notes_uhdr/1040g3qg31tdcat495m005ojmkj8ocr0v9fjbf2g?imageView2/2/w/60...",
+                              "url_size_large": "https://sns-na-i8-a.xhscdn.com/notes_uhdr/1040g3qg31tdcat495m005ojmkj8ocr0v9fjbf2g?imageView2/2/w/14...",
+                              "original": "",
+                              "trace_id": "notes_uhdr/1040g3qg31tdcat495m005ojmkj8ocr0v9fjbf2g"
+                            }
+                          ],
+                          "debug_info_str": "",
+                          "widgets_context": "{\"flags\":{},\"author_id\":\"6276a4d10000000021026c1f\",\"author_name\":\"郑州卖海信电视容声冰箱团购处\"}",
+                          "liked": false,
+                          "shared_count": 14,
+                          "comments_count": 25,
+                          "note_attributes": []
+                        }
+                      }
+                    ],
+                    "query_type": 0,
+                    "query_intent": {
+                      "goodsIntent": 3,
+                      "search_ask_intent": true,
+                      "low_supply_intent": false
+                    },
+                    "service_status": "{\"filter\":\"not_required\",\"note\":\"success\",\"onebox\":\"not_required\",\"cost\":{\"all\":700,\"zone\":\"rcsh1\"}}",
+                    "strategy_info": {
+                      "query_can_guide_to_feed": true,
+                      "query_average_impression_count": 19
+                    },
+                    "dqa_authorized_user_by_shared": false,
+                    "show_single_col": false,
+                    "search_request_id": "ff0597830871a638",
+                    "ai_mode_enable": false,
+                    "cur_cut_number": 0,
+                    "query_debug_info": {
+                      "is_forbidden": false
+                    },
+                    "is_broad_query": true,
+                    "search_pull_down_opt_exp": 1,
+                    "request_dqa_instant": true,
+                    "search_dqa_new_page_exp": 1,
+                    "dqa_instant_sid": "mGb86N4g1J",
+                    "can_cut": false,
+                    "request_dqa": 0
+                  }
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {},
+    "responses": {},
+    "securitySchemes": {}
+  },
+  "servers": [],
+  "security": []
+}

@@ -292,7 +292,7 @@ function BatchReach() {
         </div>
 
         {/* Quick Filters */}
-        <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-gray-100">
+        {/* <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-gray-100">
           <span className="text-sm text-gray-500 flex items-center">快速筛选:</span>
           {['高意向用户', '已联系', '未联系', '最近3天', '有手机号'].map((filter) => (
             <button
@@ -302,7 +302,7 @@ function BatchReach() {
               {filter}
             </button>
           ))}
-        </div>
+        </div> */}
       </motion.div>
 
       {/* Stats Cards */}

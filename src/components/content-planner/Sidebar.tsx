@@ -11,7 +11,8 @@ import {
   Library,
   BarChart3,
   ChevronDown,
-  ChevronRight
+  ChevronRight,
+  Database
 } from 'lucide-react'
 
 const navItems = [
@@ -43,8 +44,12 @@ const navItems = [
   {
     title: '竞品分析',
     icon: BarChart3,
-    href: '/content-planner/competitor',
-    active: true
+    href: '/content-planner/competitor'
+  },
+  {
+    title: '数据采集',
+    icon: Database,
+    href: '/content-planner/xhs-collection'
   }
 ]
 
@@ -90,7 +95,7 @@ export default function Sidebar() {
       <nav className="flex-1 px-4 py-4 overflow-y-auto">
         <ul className="space-y-1">
           {contentPlannerNav.items.map((item) => {
-            const isActive = pathname === item.href || item.active
+            const isActive = pathname === item.href
             const Icon = item.icon
 
             return (

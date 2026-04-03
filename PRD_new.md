@@ -636,7 +636,8 @@
 前端: Next.js 14 (App Router) + React 18 + TypeScript
 样式: TailwindCSS + shadcn/ui
 后端: Python + FastAPI + Pydantic + Uvicorn
-数据库: MySQL + Peewee ORM + AsyncMySQL Pool
+<!-- 数据库: MySQL + Peewee ORM + AsyncMySQL Pool -->
+数据库:  PostgreSQL + Prisma ORM + AsyncPG Pool
 AI接口: OpenAI兼容API（支持GPT/DeepSeek/千问/通义千问）
 视频处理: FFmpeg (智能剪辑/合成)
 数字人: 对接第三方数字人API (HeyGen/D-ID等)
@@ -649,6 +650,8 @@ AI接口: OpenAI兼容API（支持GPT/DeepSeek/千问/通义千问）
 ```
 
 ### 5.2 项目结构
+
+#### 5.2.1 前端项目结构
 
 ```
 ai_marketing/
@@ -714,6 +717,33 @@ ai_marketing/
 │   └── types/
 └── package.json
 ```
+
+
+#### 5.2.2 后端项目结构
+backend/
+├── prisma/
+│   └── schema.prisma          # 完整数据模型（46张表）
+├── src/
+│   ├── api/                  # API 路由（10个模块）
+│   │   ├── auth.py           # 认证接口
+│   │   ├── workspace.py      # 工作台/数据大屏
+│   │   ├── content_planner.py # 内容策划官
+│   │   ├── multimedia.py     # 多媒体制作人
+│   │   ├── promoter.py       # 推广专员
+│   │   ├── business.py       # 市场情报官
+│   │   ├── sales.py          # 销售中心
+│   │   ├── knowledge_base.py # 知识库
+│   │   └── infrastructure.py # 基础设施
+│   ├── core/                 # 核心配置
+│   │   ├── config.py         # Pydantic Settings 配置
+│   │   └── security.py       # JWT + Bcrypt 工具
+│   ├── db/
+│   │   └── database.py       # AsyncPG 连接池
+│   └── main.py               # FastAPI 入口
+├── .env.example              # 环境变量配置
+├── requirements.txt          # Python 依赖
+└── README.md
+
 
 ---
 
