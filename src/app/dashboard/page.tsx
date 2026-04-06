@@ -533,6 +533,9 @@ function DashboardContent() {
   const searchParams = useSearchParams()
   const initialModule = searchParams.get('module')
 
+  console.log('[DashboardContent] module param:', initialModule)
+  console.log('[DashboardContent] modulesData[business]:', modulesData['business']?.items?.[0]?.id)
+
   const [expandedModule, setExpandedModule] = useState<ModuleId | null>((initialModule as ModuleId) || null)
   const [activeItem, setActiveItem] = useState<string>(initialModule && modulesData[initialModule as ModuleId]?.items?.[0]?.id || 'topics')
   // Business sub-items are now handled internally by BusinessModule

@@ -249,7 +249,7 @@ export interface XHSCollectionTask {
 
 export interface XHSCollectionTaskStatus {
   id: string
-  status: string
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'STOPPED'
   progress: number
   total_notes: number
   collected_notes: number
@@ -307,7 +307,23 @@ export interface XHSCollectedUser {
   collected?: number
   ndiscovery?: number
   red_official_verified: boolean
-  collected_at: string
+  user_collected_at?: string
+  note_id?: string
+  note_title?: string
+  note_content?: string
+  note_content_full?: string
+  note_link?: string
+  comment_id?: string
+  comment_content?: string
+  comment_like_count?: number
+  comment_time?: number
+  parent_comment_id?: string
+  parent_comment_content?: string
+  phone?: string
+  wechat?: string
+  email?: string
+  collected_at?: string
+  platform: string
 }
 
 export interface XHSCollectionData {
@@ -320,6 +336,37 @@ export interface XHSCollectionData {
     total_comments: number
     total_users: number
   }
+}
+
+// 分页响应类型
+export interface PaginatedResponse<T> {
+  items: T[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export interface LatestTaskWithResults {
+  task: XHSCollectionTask | null
+  notes: XHSCollectedNote[] | null
+  summary: {
+    total_notes: number
+    total_comments: number
+    total_users: number
+  }
+}
+
+// 顶部统计卡片数据
+export interface XHSCollectionStats {
+  total_tasks: number           // 采集任务数
+  total_users: number           // 采集用户数（去重后的小红书账户数量）
+  new_collected_today: number   // 今日新增采集
+  pending_count: number          // 待处理数量
+  tasks_trend: number           // 任务趋势 (+/-)
+  users_trend: number           // 用户趋势 (+/-)
+  new_trend: number             // 新增趋势 (+/-)
+  pending_trend: number          // 待处理趋势 (+/-)
 }
 
 export const xhsCollection = {
@@ -336,10 +383,10 @@ export const xhsCollection = {
       token,
     }),
 
-  // 获取任务列表
-  listTasks: (token: string, status?: string) =>
-    request<XHSCollectionTask[]>(
-      status ? `/xhs/collection-tasks?status=${status}` : '/xhs/collection-tasks',
+  // 获取任务列表（分页）
+  listTasks: (token: string, page: number = 1, pageSize: number = 10) =>
+    request<PaginatedResponse<XHSCollectionTask>>(
+      `/xhs/collection-tasks?page=${page}&page_size=${pageSize}`,
       { token }
     ),
 
@@ -365,26 +412,151 @@ export const xhsCollection = {
       token,
     }),
 
-  // 获取采集的笔记
-  getNotes: (token: string, taskId: string) =>
-    request<XHSCollectedNote[]>(`/xhs/collection-tasks/${taskId}/notes`, { token }),
-
-  // 获取采集的评论
-  getComments: (token: string, taskId: string, noteId?: string) =>
-    request<XHSCollectedComment[]>(
-      noteId
-        ? `/xhs/collection-tasks/${taskId}/comments?note_id=${noteId}`
-        : `/xhs/collection-tasks/${taskId}/comments`,
+  // 获取采集的笔记（分页）
+  getNotes: (token: string, taskId: string, page: number = 1, pageSize: number = 20) =>
+    request<PaginatedResponse<XHSCollectedNote>>(
+      `/xhs/collection-tasks/${taskId}/notes?page=${page}&page_size=${pageSize}`,
       { token }
     ),
 
-  // 获取采集的用户
-  getUsers: (token: string, taskId: string) =>
-    request<XHSCollectedUser[]>(`/xhs/collection-tasks/${taskId}/users`, { token }),
+  // 获取采集的评论（分页）
+  getComments: (token: string, taskId: string, noteId?: string, page: number = 1, pageSize: number = 20) =>
+    request<PaginatedResponse<XHSCollectedComment>>(
+      `/xhs/collection-tasks/${taskId}/comments?page=${page}&page_size=${pageSize}${noteId ? `&note_id=${noteId}` : ''}`,
+      { token }
+    ),
+
+  // 获取采集的用户（分页）
+  getUsers: (token: string, taskId: string, page: number = 1, pageSize: number = 20) =>
+    request<PaginatedResponse<XHSCollectedUser>>(
+      `/xhs/collection-tasks/${taskId}/users?page=${page}&page_size=${pageSize}`,
+      { token }
+    ),
 
   // 获取完整采集数据
   getData: (token: string, taskId: string) =>
     request<XHSCollectionData>(`/xhs/collection-tasks/${taskId}/data`, { token }),
+
+  // 获取最新一个有结果的任务
+  getLatestTaskWithResults: (token: string) =>
+    request<LatestTaskWithResults>('/xhs/latest-task-with-results', { token }),
+
+  // 获取顶部统计卡片数据
+  getStats: (token: string) =>
+    request<XHSCollectionStats>('/xhs/collection-stats', { token }),
+}
+
+// 采集结果筛选
+export interface CollectionResultItem {
+  id: string
+  type: 'note' | 'comment'
+  note_id?: string
+  note_title?: string
+  note_content?: string
+  note_liked_count?: number
+  note_collected_count?: number
+  note_comments_count?: number
+  note_user_nickname?: string
+  note_user_red_id?: string
+  note_link?: string
+  note_timestamp?: number
+  comment_id?: string
+  comment_content?: string
+  comment_like_count?: number
+  comment_time?: number
+  comment_user_nickname?: string
+  comment_user_red_id?: string
+  parent_comment_content?: string
+  collected_at?: string
+}
+
+export interface PaginatedCollectionResultsResponse {
+  items: CollectionResultItem[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+// 采集结果筛选与导出 API
+export const xhsCollectionResults = {
+  // 筛选采集结果
+  filter: (
+    token: string,
+    taskId: string,
+    options: {
+      keyword?: string
+      filterType?: 'all' | 'notes' | 'comments'
+      startDate?: string
+      endDate?: string
+      page?: number
+      pageSize?: number
+    } = {}
+  ) => {
+    const params = new URLSearchParams({
+      task_id: taskId,
+    })
+    if (options.keyword) params.append('keyword', options.keyword)
+    if (options.filterType) params.append('filter_type', options.filterType)
+    if (options.startDate) params.append('start_date', options.startDate)
+    if (options.endDate) params.append('end_date', options.endDate)
+    if (options.page) params.append('page', String(options.page))
+    if (options.pageSize) params.append('page_size', String(options.pageSize))
+
+    return request<PaginatedCollectionResultsResponse>(
+      `/xhs/collection-results/filter?${params.toString()}`,
+      { token }
+    )
+  },
+
+  // 导出采集结果 (返回CSV)
+  export: async (
+    token: string,
+    taskId: string,
+    options: {
+      keyword?: string
+      filterType?: 'all' | 'notes' | 'comments'
+      startDate?: string
+      endDate?: string
+    } = {}
+  ) => {
+    const params = new URLSearchParams({
+      task_id: taskId,
+    })
+    if (options.keyword) params.append('keyword', options.keyword)
+    if (options.filterType) params.append('filter_type', options.filterType)
+    if (options.startDate) params.append('start_date', options.startDate)
+    if (options.endDate) params.append('end_date', options.endDate)
+
+    const response = await fetch(`${API_BASE_URL}/xhs/collection-results/export?${params.toString()}`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+    })
+
+    if (!response.ok) {
+      throw new Error('导出失败')
+    }
+
+    const blob = await response.blob()
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    // 获取文件名 from Content-Disposition header
+    const contentDisposition = response.headers.get('Content-Disposition')
+    let filename = `xhs_采集结果_${Date.now()}.csv`
+    if (contentDisposition) {
+      const filenameMatch = contentDisposition.match(/filename\*?=['"]?(?:UTF-8'')?([^;\n"']+)/i)
+      if (filenameMatch) {
+        filename = decodeURIComponent(filenameMatch[1])
+      }
+    }
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    window.URL.revokeObjectURL(url)
+    document.body.removeChild(a)
+  },
 }
 
 export { ApiError }

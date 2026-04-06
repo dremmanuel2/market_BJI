@@ -56,8 +56,15 @@ class AISettings(BaseSettings):
 
 class ThirdPartySettings(BaseSettings):
     """Third-party API settings (小红书数据采集)"""
-    justone_token: str = Field(default="", alias="JUSTONE_TOKEN")
-    justone_base_url: str = Field(default="https://api.justoneapi.com", alias="JUSTONE_BASE_URL")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore"
+    )
+
+    justone_token: str = Field(default="")
+    justone_base_url: str = Field(default="https://api.justoneapi.com")
 
 
 class Settings(BaseSettings):

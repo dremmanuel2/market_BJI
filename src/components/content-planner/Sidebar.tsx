@@ -11,8 +11,7 @@ import {
   Library,
   BarChart3,
   ChevronDown,
-  ChevronRight,
-  Database
+  ChevronRight
 } from 'lucide-react'
 
 const navItems = [
@@ -45,11 +44,6 @@ const navItems = [
     title: '竞品分析',
     icon: BarChart3,
     href: '/content-planner/competitor'
-  },
-  {
-    title: '数据采集',
-    icon: Database,
-    href: '/content-planner/xhs-collection'
   }
 ]
 
