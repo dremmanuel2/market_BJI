@@ -48,6 +48,8 @@ model Company {
   imageGenTasks  ImageGenTask[]
   publishTasks  PublishTask[]
   collectionTasks XHSCollectionTask[]
+  gaodeCollectionTasks GaodeCollectionTask[]
+  gaodeMerchants GaodeMerchant[]
 }
 
 model User {
@@ -73,6 +75,7 @@ model User {
   wechatAccounts  WechatAccount[]   @relation("WechatAccountAssignee")
   digitalHumans   DigitalHuman[]
   collectionTasks XHSCollectionTask[]
+  gaodeCollectionTasks GaodeCollectionTask[]
 }
 
 // ============================================
@@ -785,4 +788,69 @@ model XHSUser {
   collected_at         DateTime @default(now())
 
   notes   XHSNote[]  @relation("UserNotes")
+}
+
+// ============================================
+// 高德地图商家采集 (Gaode Map Collection)
+// ============================================
+
+model GaodeCollectionTask {
+  id               String   @id @default(uuid())
+  keywords         String?
+  category         String   @default("全部")
+  city             String?
+  citylimit        Boolean  @default(false)
+  search_type      String   @default("keyword")  // keyword=关键词搜索, around=周边搜索
+  longitude        Float?
+  latitude         Float?
+  radius           Int      @default(1000)
+  status           String   @default("PENDING")  // PENDING/RUNNING/COMPLETED/FAILED/STOPPED
+  progress         Int      @default(0)          // 0-100
+  total_merchants  Int      @default(0)
+  collected_merchants Int   @default(0)
+  error_msg        String?
+  user_id          String
+  company_id       String
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  user      User           @relation(fields: [user_id], references: [id])
+  company   Company        @relation(fields: [company_id], references: [id])
+  merchants GaodeMerchant[]
+}
+
+model GaodeMerchant {
+  id            String    @id  // 高德POI ID
+  name          String?
+  location      String?   // 经纬度字符串 "lng,lat"
+  longitude     String?
+  latitude      String?
+  address       String?
+  type          String?   // POI类型
+  typecode      String?   // POI类型编码
+  phone         String?
+  cityname      String?   // 城市名称
+  adname        String?   // 区域名称
+  pname         String?   // 省份名称
+  distance      String?
+  business_area String?
+  tag           String?
+  // 详细信息
+  pcode         String?
+  postcode      String?
+  website       String?
+  email         String?
+  alias         String?
+  // 联系方式
+  contact_phone String?
+  contact_wechat String?
+  contact_email String?
+  // 来源信息
+  task_id       String?
+  company_id    String?
+  collected_at  DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  task   GaodeCollectionTask? @relation(fields: [task_id], references: [id])
+  company Company?              @relation(fields: [company_id], references: [id])
 }

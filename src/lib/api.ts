@@ -560,3 +560,329 @@ export const xhsCollectionResults = {
 }
 
 export { ApiError }
+
+// ============ 高德地图获客 ============
+
+export interface Merchant {
+  id: string
+  name: string
+  location: string
+  longitude?: string
+  latitude?: string
+  address: string
+  type: string
+  typecode: string
+  phone: string
+  cityname: string
+  adname: string
+  pname: string
+  distance?: string
+  business_area?: string
+  tag?: string
+}
+
+export interface MerchantSearchResponse {
+  status: string
+  info: string
+  count: string
+  page: number
+  page_size: number
+  total_pages: number
+  pois: Merchant[]
+}
+
+export interface MerchantSearchRequest {
+  keywords?: string
+  category: string
+  city?: string
+  citylimit?: boolean
+  page?: number
+  page_size?: number
+}
+
+export interface AroundSearchRequest {
+  longitude: number
+  latitude: number
+  keywords?: string
+  category?: string
+  radius?: number
+  page?: number
+  page_size?: number
+}
+
+export interface Category {
+  key: string
+  name: string
+  typecode: string
+}
+
+export interface CategoryResponse {
+  categories: Category[]
+}
+
+// ============ 高德地图获客 - 采集任务 API ============
+
+export interface CollectionTask {
+  id: string
+  keywords: string | null
+  category: string
+  city: string | null
+  search_type: string
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'STOPPED'
+  progress: number
+  total_merchants: number
+  collected_merchants: number
+  error_msg: string | null
+  created_at: string
+}
+
+export interface CollectionTaskStatus {
+  id: string
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'STOPPED'
+  progress: number
+  total_merchants: number
+  collected_merchants: number
+  error_msg: string | null
+}
+
+export interface CreateCollectionTaskRequest {
+  keywords?: string
+  category: string
+  city?: string
+  citylimit?: boolean
+  radius?: number
+  search_type?: 'keyword' | 'around'
+  longitude?: number
+  latitude?: number
+}
+
+export interface CollectionStats {
+  total_tasks: number
+  total_merchants: number
+  new_collected_today: number
+  pending_count: number
+  high_intent_count: number
+  tasks_trend: number
+  merchants_trend: number
+  new_trend: number
+  pending_trend: number
+}
+
+export interface MerchantResultItem {
+  id: string
+  name: string | null
+  location: string | null
+  longitude: string | null
+  latitude: string | null
+  address: string | null
+  type: string | null
+  typecode: string | null
+  phone: string | null
+  cityname: string | null
+  adname: string | null
+  pname: string | null
+  business_area: string | null
+  tag: string | null
+  task_id: string | null
+  collected_at: string | null
+}
+
+export interface PaginatedMerchantResults {
+  items: MerchantResultItem[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export interface GaodeLatestTaskWithResults {
+  task: CollectionTask | null
+  summary: {
+    total_merchants: number
+  }
+}
+
+export const gaodeCollection = {
+  // 创建采集任务
+  createTask: (token: string, data: CreateCollectionTaskRequest) =>
+    request<CollectionTask>('/gaode-collection/tasks', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      token,
+    }),
+
+  // 获取任务列表（分页）
+  listTasks: (token: string, page: number = 1, pageSize: number = 10, status?: string) =>
+    request<PaginatedResponse<CollectionTask>>(
+      `/gaode-collection/tasks?page=${page}&page_size=${pageSize}${status ? `&status=${status}` : ''}`,
+      { token }
+    ),
+
+  // 获取任务详情
+  getTask: (token: string, taskId: string) =>
+    request<CollectionTask>(`/gaode-collection/tasks/${taskId}`, { token }),
+
+  // 获取任务状态（用于轮询）
+  getTaskStatus: (token: string, taskId: string) =>
+    request<CollectionTaskStatus>(`/gaode-collection/tasks/${taskId}/status`, { token }),
+
+  // 停止任务
+  stopTask: (token: string, taskId: string) =>
+    request<{ message: string }>(`/gaode-collection/tasks/${taskId}/stop`, {
+      method: 'POST',
+      token,
+    }),
+
+  // 删除任务
+  deleteTask: (token: string, taskId: string) =>
+    request<{ message: string }>(`/gaode-collection/tasks/${taskId}`, {
+      method: 'DELETE',
+      token,
+    }),
+
+  // 获取任务采集的商家列表（分页）
+  getMerchants: (token: string, taskId: string, page: number = 1, pageSize: number = 20) =>
+    request<PaginatedResponse<MerchantResultItem>>(
+      `/gaode-collection/tasks/${taskId}/merchants?page=${page}&page_size=${pageSize}`,
+      { token }
+    ),
+
+  // 获取最新一个有结果的任务
+  getLatestTaskWithResults: (token: string) =>
+    request<GaodeLatestTaskWithResults>('/gaode-collection/latest-task-with-results', { token }),
+
+  // 获取顶部统计卡片数据
+  getStats: (token: string) =>
+    request<CollectionStats>('/gaode-collection/stats', { token }),
+
+  // 筛选商家列表
+  filterMerchants: (token: string, options: {
+    task_id?: string
+    keyword?: string
+    category?: string
+    city?: string
+    start_date?: string
+    end_date?: string
+    page?: number
+    page_size?: number
+  } = {}) => {
+    const params = new URLSearchParams()
+    if (options.task_id) params.append('task_id', options.task_id)
+    if (options.keyword) params.append('keyword', options.keyword)
+    if (options.category) params.append('category', options.category)
+    if (options.city) params.append('city', options.city)
+    if (options.start_date) params.append('start_date', options.start_date)
+    if (options.end_date) params.append('end_date', options.end_date)
+    if (options.page) params.append('page', String(options.page))
+    if (options.page_size) params.append('page_size', String(options.page_size))
+
+    return request<PaginatedMerchantResults>(
+      `/gaode-collection/merchants/filter?${params.toString()}`,
+      { token }
+    )
+  },
+
+  // 获取所有商家列表（分页、筛选）
+  getAllMerchants: (token: string, options: {
+    page?: number
+    page_size?: number
+    keyword?: string
+    category?: string
+    city?: string
+  } = {}) => {
+    const params = new URLSearchParams()
+    if (options.page) params.append('page', String(options.page))
+    if (options.page_size) params.append('page_size', String(options.page_size))
+    if (options.keyword) params.append('keyword', options.keyword)
+    if (options.category) params.append('category', options.category)
+    if (options.city) params.append('city', options.city)
+
+    return request<PaginatedMerchantResults>(
+      `/gaode-collection/all-merchants?${params.toString()}`,
+      { token }
+    )
+  },
+
+  // 导出商家数据 (返回CSV)
+  exportMerchants: async (
+    token: string,
+    options: {
+      task_id?: string
+      keyword?: string
+      category?: string
+      city?: string
+      start_date?: string
+      end_date?: string
+    } = {}
+  ) => {
+    const params = new URLSearchParams()
+    if (options.task_id) params.append('task_id', options.task_id)
+    if (options.keyword) params.append('keyword', options.keyword)
+    if (options.category) params.append('category', options.category)
+    if (options.city) params.append('city', options.city)
+    if (options.start_date) params.append('start_date', options.start_date)
+    if (options.end_date) params.append('end_date', options.end_date)
+
+    const response = await fetch(`${API_BASE_URL}/gaode-collection/merchants/export?${params.toString()}`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+    })
+
+    if (!response.ok) {
+      throw new Error('导出失败')
+    }
+
+    const blob = await response.blob()
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    const contentDisposition = response.headers.get('Content-Disposition')
+    let filename = `地图商家采集结果_${Date.now()}.csv`
+    if (contentDisposition) {
+      const filenameMatch = contentDisposition.match(/filename\*?=['"]?(?:UTF-8'')?([^;\n"']+)/i)
+      if (filenameMatch) {
+        filename = decodeURIComponent(filenameMatch[1])
+      }
+    }
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    window.URL.revokeObjectURL(url)
+    document.body.removeChild(a)
+  },
+}
+
+export const gaode = {
+  // 搜索商家
+  searchMerchants: (token: string, data: MerchantSearchRequest) =>
+    request<MerchantSearchResponse>('/gaode/merchants/search', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      token,
+    }),
+
+  // 周边商家搜索
+  searchAround: (token: string, data: AroundSearchRequest) =>
+    request<MerchantSearchResponse>('/gaode/merchants/around', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      token,
+    }),
+
+  // 获取商家详情
+  getMerchantDetail: (token: string, merchantId: string) =>
+    request<Merchant>(`/gaode/merchants/${merchantId}`, { token }),
+
+  // 获取商家分类列表
+  getCategories: (token: string) =>
+    request<CategoryResponse>('/gaode/categories', { token }),
+
+  // 批量搜索商家
+  batchSearch: (token: string, requests: MerchantSearchRequest[]) =>
+    request<{ total_requests: number; results: any[] }>('/gaode/batch-search', {
+      method: 'POST',
+      body: JSON.stringify(requests),
+      token,
+    }),
+}

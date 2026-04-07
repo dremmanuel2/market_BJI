@@ -67,6 +67,20 @@ class ThirdPartySettings(BaseSettings):
     justone_base_url: str = Field(default="https://api.justoneapi.com")
 
 
+class GaodeSettings(BaseSettings):
+    """高德地图API配置"""
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore"
+    )
+
+    gaode_api_key: str = Field(default="", alias="GAODE_API_KEY")
+    gaode_api_secret: str = Field(default="", alias="GAODE_API_SECRET")
+    gaode_base_url: str = Field(default="https://restapi.amap.com")
+
+
 class Settings(BaseSettings):
     """Main application settings container."""
     model_config = SettingsConfigDict(
@@ -81,6 +95,7 @@ class Settings(BaseSettings):
     server: ServerSettings = Field(default_factory=ServerSettings)
     ai: AISettings = Field(default_factory=AISettings)
     third_party: ThirdPartySettings = Field(default_factory=ThirdPartySettings)
+    gaode: GaodeSettings = Field(default_factory=GaodeSettings)
 
     # Store CORS origins as comma-separated string internally
     cors_origins_raw: str = Field(

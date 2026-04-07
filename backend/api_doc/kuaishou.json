@@ -1,0 +1,1748 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "默认模块",
+    "description": "获取抖音巨量星图受众分布数据，包括人口统计和兴趣基础的受众细分，用于创作者评估、活动规划和市场研究。",
+    "version": "1.0.0"
+  },
+  "tags": [],
+  "paths": {
+    "/api/kuaishou/search-user/v2": {
+      "get": {
+        "summary": "快手用户搜索 API (V2)",
+        "deprecated": false,
+        "description": "获取快手用户搜索数据，包括资料名称、头像和粉丝数，用于创作者发现和账号研究。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "API 访问令牌（由服务商提供）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "用于搜索用户的关键词（如“美食”）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "结果页码，从 1 开始，默认为 1",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应状态码，0 表示成功"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "integer",
+                          "description": "是否返回结果（1 表示有数据）"
+                        },
+                        "userFoldIndex": {
+                          "type": "integer",
+                          "description": "用户折叠索引，通常为 -1"
+                        },
+                        "recoPcursor": {
+                          "type": "string",
+                          "description": "推荐分页游标，'no_more' 表示无更多数据"
+                        },
+                        "ussid": {
+                          "type": "string",
+                          "description": "搜索会话 ID"
+                        },
+                        "portalFlag": {
+                          "type": "boolean",
+                          "description": "是否为门户标识"
+                        },
+                        "extParams": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "扩展参数对象，包含各种布尔或字符串配置",
+                          "properties": {}
+                        },
+                        "pcursor": {
+                          "type": "string",
+                          "description": "当前分页游标"
+                        },
+                        "llsid": {
+                          "type": "string",
+                          "description": "日志会话 ID"
+                        },
+                        "host-name": {
+                          "type": "string",
+                          "description": "响应服务器主机名"
+                        },
+                        "recoPymkFlag": {
+                          "type": "boolean",
+                          "description": "是否推荐可能认识的人"
+                        },
+                        "users": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kwaiId": {
+                                "type": "string",
+                                "description": "快手用户唯一标识（部分用户可能缺失）"
+                              },
+                              "extra": {
+                                "type": "object",
+                                "properties": {
+                                  "userInfoExposed": {
+                                    "type": "object",
+                                    "properties": {
+                                      "lineSecond": {
+                                        "type": "string",
+                                        "description": "信息展示行数"
+                                      }
+                                    },
+                                    "required": [
+                                      "lineSecond"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "userInfoExposed"
+                                ]
+                              },
+                              "isBanned": {
+                                "type": "boolean",
+                                "description": "是否被封禁"
+                              },
+                              "fans": {
+                                "type": "boolean",
+                                "description": "是否为粉丝"
+                              },
+                              "messageLink": {
+                                "type": "string",
+                                "description": "私信链接（kwai:// 协议）"
+                              },
+                              "fansCount": {
+                                "type": "integer",
+                                "description": "粉丝数量"
+                              },
+                              "following": {
+                                "type": "boolean",
+                                "description": "是否已关注该用户"
+                              },
+                              "verified": {
+                                "type": "boolean",
+                                "description": "是否为认证用户"
+                              },
+                              "user_name": {
+                                "type": "string",
+                                "description": "用户昵称"
+                              },
+                              "feedLogCtx": {
+                                "type": "object",
+                                "properties": {
+                                  "stidContainer": {
+                                    "type": "string",
+                                    "description": "日志追踪 ID 容器"
+                                  }
+                                },
+                                "required": [
+                                  "stidContainer"
+                                ]
+                              },
+                              "headurl": {
+                                "type": "string",
+                                "description": "用户头像 URL（主图）"
+                              },
+                              "is_followed": {
+                                "type": "integer",
+                                "description": "是否被当前用户关注（0/1）"
+                              },
+                              "headurls": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "cdn": {
+                                      "type": "string",
+                                      "description": "CDN 域名"
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "description": "头像完整 URL"
+                                    }
+                                  },
+                                  "required": [
+                                    "cdn",
+                                    "url"
+                                  ]
+                                }
+                              },
+                              "user_text": {
+                                "type": "string",
+                                "description": "用户简介/签名"
+                              },
+                              "visitorBeFollowed": {
+                                "type": "boolean",
+                                "description": "访客是否被该用户关注"
+                              },
+                              "user_sex": {
+                                "type": "string",
+                                "enum": [
+                                  "M",
+                                  "F",
+                                  "U"
+                                ],
+                                "description": "用户性别：M-男，F-女，U-未知"
+                              },
+                              "user_id": {
+                                "type": "integer",
+                                "description": "用户数字 ID"
+                              },
+                              "isFavorited": {
+                                "type": "boolean",
+                                "description": "是否被收藏"
+                              },
+                              "hint": {
+                                "type": "string",
+                                "description": "提示信息（如“发布相关作品”），可选字段"
+                              },
+                              "living": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "serverExpTag": {
+                                        "type": "string",
+                                        "description": "直播服务实验标签"
+                                      },
+                                      "liveStreamId": {
+                                        "type": "string",
+                                        "description": "直播流 ID"
+                                      },
+                                      "exp_tag": {
+                                        "type": "string",
+                                        "description": "实验标签"
+                                      },
+                                      "livingType": {
+                                        "type": "integer",
+                                        "description": "直播类型"
+                                      }
+                                    },
+                                    "required": [
+                                      "serverExpTag",
+                                      "liveStreamId",
+                                      "exp_tag",
+                                      "livingType"
+                                    ]
+                                  }
+                                ],
+                                "description": "直播信息（若用户正在直播）"
+                              }
+                            },
+                            "required": [
+                              "extra",
+                              "isBanned",
+                              "fans",
+                              "messageLink",
+                              "fansCount",
+                              "following",
+                              "verified",
+                              "user_name",
+                              "feedLogCtx",
+                              "headurl",
+                              "is_followed",
+                              "headurls",
+                              "user_text",
+                              "visitorBeFollowed",
+                              "user_sex",
+                              "user_id",
+                              "isFavorited"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "result",
+                        "userFoldIndex",
+                        "recoPcursor",
+                        "ussid",
+                        "portalFlag",
+                        "extParams",
+                        "pcursor",
+                        "llsid",
+                        "host-name",
+                        "recoPymkFlag",
+                        "users"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "code": 0,
+                  "data": {
+                    "result": 1,
+                    "userFoldIndex": -1,
+                    "recoPcursor": "no_more",
+                    "ussid": "MV80NzA1NjEwMzMyXzE3NzMwNjQ4MDA2NjJfXzUyNjY",
+                    "portalFlag": true,
+                    "extParams": {
+                      "disablePhotoInsert": false,
+                      "rsRecoAfterPlayInterval": 2,
+                      "dynamicShard": false,
+                      "isShowPymkUserPhotos": true,
+                      "searchTaskParam": {},
+                      "streamExtParams": "{\"single\":false,\"predict\":false,\"searchDetailCost\":{\"filterItem\":0,\"getView\":8}}",
+                      "isShowScrollTopButton": false,
+                      "subtagWithPic": false
+                    },
+                    "pcursor": "1",
+                    "llsid": "2009354940938624193",
+                    "host-name": "public-bjmt-c26-kce-node560.idchb1az4.hb1.kwaidc.com",
+                    "recoPymkFlag": false,
+                    "users": [
+                      {
+                        "kwaiId": "LG15877565014",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/2613731401",
+                        "fansCount": 237730,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "美食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MjYxMzczMTQwMXx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjowLCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2026/01/14/13/BMjAyNjAxMTQxMzA5MTFfMjYxMzczMTQwMV8yX2hkMjVfNjM4_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2026/01/14/13/BMjAyNjAxMTQxMzA5MTFfMjYxMzczMTQwMV8yX2hkMjVfNjM4_s.jpg"
+                          },
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2026/01/14/13/BMjAyNjAxMTQxMzA5MTFfMjYxMzczMTQwMV8yX2hkMjVfNjM4_s.jpg"
+                          }
+                        ],
+                        "user_text": "带货私信",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 2613731401,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "TiedanTyler",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/58555422",
+                        "fansCount": 13473205,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "铁蛋儿Tyler",
+                        "feedLogCtx": {
+                          "stidContainer": "In8xfDIwMDkzNTQ5NDA5Mzg2MjQxOTN8QkFTRTo1ODU1NTQyMnx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoxLCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p23.a.yximgs.com/uhead/AB/2022/06/24/14/BMjAyMjA2MjQxNDQ1NDZfNTg1NTU0MjJfMl9oZDI1OF81NzY=_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2022/06/24/14/BMjAyMjA2MjQxNDQ1NDZfNTg1NTU0MjJfMl9oZDI1OF81NzY=_s.jpg"
+                          },
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2022/06/24/14/BMjAyMjA2MjQxNDQ1NDZfNTg1NTU0MjJfMl9oZDI1OF81NzY=_s.jpg"
+                          }
+                        ],
+                        "user_text": "谢谢各位粉丝！感谢你们的支持！\n商务Tiedanshangwuhao（备注内容）",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 58555422,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "Wangzai_778",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/263653916",
+                        "fansCount": 12730897,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "旺仔饿了",
+                        "feedLogCtx": {
+                          "stidContainer": "IoABMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MjYzNjUzOTE2fHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjIsInNzaWQiOiJNVjgwTnpBMU5qRXdNek15WHpFM056TXdOalE0TURBMk5qSmZYelV5TmpZIn0="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2024/08/04/01/BMjAyNDA4MDQwMTQwNTRfMjYzNjUzOTE2XzJfaGQxOTlfMjQ5_s.jpg",
+                        "is_followed": 0,
+                        "living": {
+                          "serverExpTag": "feed_live|o-lywVSjIaU|263653916|1_a/2009354940938624193_combsearchuser|{\"SearchSessionId\":\"MV80NzA1NjEwMzMyXzE3NzMwNjQ4MDA2NjJfXzUyNjY\"}",
+                          "liveStreamId": "o-lywVSjIaU",
+                          "exp_tag": "1_a/2009354940938624193_combsearchuser",
+                          "livingType": 0
+                        },
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2024/08/04/01/BMjAyNDA4MDQwMTQwNTRfMjYzNjUzOTE2XzJfaGQxOTlfMjQ5_s.jpg"
+                          },
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2024/08/04/01/BMjAyNDA4MDQwMTQwNTRfMjYzNjUzOTE2XzJfaGQxOTlfMjQ5_s.jpg"
+                          }
+                        ],
+                        "user_text": "祝大家新年快乐\n每晚直播分享美食～周六休息哦\n直播花絮 ：@旺仔饿了（美食分享）\n回购的宝小黄车直接搜索就可以啦！\n招吃播：微HCXL10028，记得备注应聘吃播～",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 263653916,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "c9999999",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/175690816",
+                        "fansCount": 8734773,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "阿蔡美食教学",
+                        "feedLogCtx": {
+                          "stidContainer": "IoABMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTc1NjkwODE2fHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjMsInNzaWQiOiJNVjgwTnpBMU5qRXdNek15WHpFM056TXdOalE0TURBMk5qSmZYelV5TmpZIn0="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2025/05/16/20/BMjAyNTA1MTYyMDQ1MTlfMTc1NjkwODE2XzFfaGQyODlfODIz_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2025/05/16/20/BMjAyNTA1MTYyMDQ1MTlfMTc1NjkwODE2XzFfaGQyODlfODIz_s.jpg"
+                          },
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2025/05/16/20/BMjAyNTA1MTYyMDQ1MTlfMTc1NjkwODE2XzFfaGQyODlfODIz_s.jpg"
+                          }
+                        ],
+                        "user_text": "国家一级烹调师\n央视网美食共创达人\n油箱1366556@qq.com\n2020年参加央视2套《厨王争霸》中方主厨\n2021年参加江苏卫视《点赞达人秀》表演\n2022年厦门卫视1套参加《跟着网红过大年》主厨\n2022年参加湖南卫视《大湾仔的夜》嘉宾评委\n2023年参加央视10套《味道》栏目\n2023年参加《中国好时节》节目\n商•业•卫：csk5959",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 175690816,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "LJB168888LDD",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1342172563",
+                        "fansCount": 5138022,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "吃货李大斌",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTM0MjE3MjU2M3x7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjo0LCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2023/12/19/22/BMjAyMzEyMTkyMjE4MDhfMTM0MjE3MjU2M18xX2hkMTAyXzI5NQ==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2023/12/19/22/BMjAyMzEyMTkyMjE4MDhfMTM0MjE3MjU2M18xX2hkMTAyXzI5NQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2023/12/19/22/BMjAyMzEyMTkyMjE4MDhfMTM0MjE3MjU2M18xX2hkMTAyXzI5NQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "一枚快乐的吃货\n分享快乐分享美食\n关注我的双胞胎兄弟～@大斌的美食日记",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 1342172563,
+                        "isFavorited": false
+                      },
+                      {
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/3179900983",
+                        "fansCount": 4310191,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "千金饱了",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MzE3OTkwMDk4M3x7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjo1LCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2025/03/26/15/BMjAyNTAzMjYxNTQwMDZfMzE3OTkwMDk4M18xX2hkMzg2XzE4NQ==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2025/03/26/15/BMjAyNTAzMjYxNTQwMDZfMzE3OTkwMDk4M18xX2hkMzg2XzE4NQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2025/03/26/15/BMjAyNTAzMjYxNTQwMDZfMzE3OTkwMDk4M18xX2hkMzg2XzE4NQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "我的危险提示很安全\n173cm｜52kg  来自广东的天蝎辣妹 \n挑战全国辣度天花板发起人 广东辣度第一梯队🌶️\n加入粉丝群，和我开炫吧️\n招助播:必须能吃、肥肉，有销售经验，能吃苦耐劳，多劳多得。联系人xaff88 非诚勿扰",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 3179900983,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "gx100415",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1474295980",
+                        "fansCount": 3039925,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "家湘美食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTQ3NDI5NTk4MHx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjo2LCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2022/04/13/10/BMjAyMjA0MTMxMDM2MTVfMTQ3NDI5NTk4MF8yX2hkMjI0XzU0Nw==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2022/04/13/10/BMjAyMjA0MTMxMDM2MTVfMTQ3NDI5NTk4MF8yX2hkMjI0XzU0Nw==_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2022/04/13/10/BMjAyMjA0MTMxMDM2MTVfMTQ3NDI5NTk4MF8yX2hkMjI0XzU0Nw==_s.jpg"
+                          }
+                        ],
+                        "user_text": "源头基地直发 严格把控食品质量\n👤👤👤不伤害粉丝利益  \n售后问题联系客服",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 1474295980,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "COO1_sss2016",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/251322410",
+                        "fansCount": 395768,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "半岛饭盒",
+                        "feedLogCtx": {
+                          "stidContainer": "IoABMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MjUxMzIyNDEwfHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjcsInNzaWQiOiJNVjgwTnpBMU5qRXdNek15WHpFM056TXdOalE0TURBMk5qSmZYelV5TmpZIn0="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2022/08/15/18/BMjAyMjA4MTUxODAyNDNfMjUxMzIyNDEwXzFfaGQ3NDVfMzM4_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2022/08/15/18/BMjAyMjA4MTUxODAyNDNfMjUxMzIyNDEwXzFfaGQ3NDVfMzM4_s.jpg"
+                          },
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2022/08/15/18/BMjAyMjA4MTUxODAyNDNfMjUxMzIyNDEwXzFfaGQ3NDVfMzM4_s.jpg"
+                          }
+                        ],
+                        "user_text": "世界和平️\n想借着这烟火的光亮，做个温暖的人～\n没更新的话就是在努力找好吃的！！等等我！！\n🈴️ ：J_Cool1008（合作备注来意）",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 251322410,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "XGGDFDG1",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/738654965",
+                        "fansCount": 2718061,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "西瓜哥",
+                        "feedLogCtx": {
+                          "stidContainer": "IoABMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6NzM4NjU0OTY1fHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjgsInNzaWQiOiJNVjgwTnpBMU5qRXdNek15WHpFM056TXdOalE0TURBMk5qSmZYelV5TmpZIn0="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2023/07/10/15/BMjAyMzA3MTAxNTM3MjRfNzM4NjU0OTY1XzFfaGQyODJfMzA0_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2023/07/10/15/BMjAyMzA3MTAxNTM3MjRfNzM4NjU0OTY1XzFfaGQyODJfMzA0_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2023/07/10/15/BMjAyMzA3MTAxNTM3MjRfNzM4NjU0OTY1XzFfaGQyODJfMzA0_s.jpg"
+                          }
+                        ],
+                        "user_text": "爱健身 爱美食 爱狗狗\n🈴DYxiguage（备注清楚品牌才✅",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 738654965,
+                        "isFavorited": false
+                      },
+                      {
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1789773800",
+                        "fansCount": 6002716,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "铭哥说美食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTc4OTc3MzgwMHx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjo5LCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2021/10/26/10/BMjAyMTEwMjYxMDQ2NDhfMTc4OTc3MzgwMF8yX2hkNjA5XzIxMQ==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2021/10/26/10/BMjAyMTEwMjYxMDQ2NDhfMTc4OTc3MzgwMF8yX2hkNjA5XzIxMQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2021/10/26/10/BMjAyMTEwMjYxMDQ2NDhfMTc4OTc3MzgwMF8yX2hkNjA5XzIxMQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "阿上阿上餐饮集团董事长\n20年餐饮人，走访200多座美食城市\n探寻各地特色美食，解密火爆餐厅招牌菜\n用最简单的方法〜在家就能轻松做\n商务：minggeshuo2020（请注明合作意向）",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 1789773800,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "qwe3338888",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/2335014267",
+                        "fansCount": 601015,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "美食🥬",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MjMzNTAxNDI2N3x7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoxMCwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2023/04/20/01/BMjAyMzA0MjAwMTM1MzBfMjMzNTAxNDI2N18yX2hkNTM5XzM5OQ==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2023/04/20/01/BMjAyMzA0MjAwMTM1MzBfMjMzNTAxNDI2N18yX2hkNTM5XzM5OQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2023/04/20/01/BMjAyMzA0MjAwMTM1MzBfMjMzNTAxNDI2N18yX2hkNTM5XzM5OQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "️每天分享一道家菜，你要是每天不知道吃什么就来看看",
+                        "visitorBeFollowed": false,
+                        "user_sex": "U",
+                        "user_id": 2335014267,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "ccg082100",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/426145584",
+                        "fansCount": 647802,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "干饭崔小四儿",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6NDI2MTQ1NTg0fHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjExLCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2024/02/14/17/BMjAyNDAyMTQxNzA1MDlfNDI2MTQ1NTg0XzFfaGQzMjhfOTg0_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2024/02/14/17/BMjAyNDAyMTQxNzA1MDlfNDI2MTQ1NTg0XzFfaGQzMjhfOTg0_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2024/02/14/17/BMjAyNDAyMTQxNzA1MDlfNDI2MTQ1NTg0XzFfaGQzMjhfOTg0_s.jpg"
+                          }
+                        ],
+                        "user_text": "经常点外卖是（因为不乐意洗碗\n经常一个人吃是因为（我怕不够吃\n🥤经常在韩国是因为 （为了生活\n这就是我 来自东北滴小伙 有事儿：didiao0066",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 426145584,
+                        "isFavorited": false
+                      },
+                      {
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/2593618747",
+                        "fansCount": 1010541,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "Ayu速食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MjU5MzYxODc0N3x7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoxMiwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2024/05/31/09/BMjAyNDA1MzEwOTA0NTJfMjU5MzYxODc0N18xX2hkMjI4XzczMQ==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2024/05/31/09/BMjAyNDA1MzEwOTA0NTJfMjU5MzYxODc0N18xX2hkMjI4XzczMQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2024/05/31/09/BMjAyNDA1MzEwOTA0NTJfMjU5MzYxODc0N18xX2hkMjI4XzczMQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "首先恭喜你解锁了方便面的百变吃法",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 2593618747,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "yan888888wl",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/150047934",
+                        "fansCount": 9530534,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "雁姐美食（橙妈）",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTUwMDQ3OTM0fHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjEzLCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p23.a.yximgs.com/uhead/AB/2022/03/09/14/BMjAyMjAzMDkxNDIzMDRfMTUwMDQ3OTM0XzJfaGQ5Xzg5OA==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2022/03/09/14/BMjAyMjAzMDkxNDIzMDRfMTUwMDQ3OTM0XzJfaGQ5Xzg5OA==_s.jpg"
+                          },
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2022/03/09/14/BMjAyMjAzMDkxNDIzMDRfMTUwMDQ3OTM0XzJfaGQ5Xzg5OA==_s.jpg"
+                          }
+                        ],
+                        "user_text": "只有这一个快手号，没有小号\n主动联系你的都是骗子，\n不要相信评论区，不要上当\n我不会主动加或者联系姐妹们️️",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 150047934,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "jieermeishi",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1082453707",
+                        "fansCount": 4015287,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "杰儿美食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTA4MjQ1MzcwN3x7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoxNCwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2024/04/28/21/BMjAyNDA0MjgyMTM5MzlfMTA4MjQ1MzcwN18xX2hkNzU1Xzk1OA==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2024/04/28/21/BMjAyNDA0MjgyMTM5MzlfMTA4MjQ1MzcwN18xX2hkNzU1Xzk1OA==_s.jpg"
+                          },
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2024/04/28/21/BMjAyNDA0MjgyMTM5MzlfMTA4MjQ1MzcwN18xX2hkNzU1Xzk1OA==_s.jpg"
+                          }
+                        ],
+                        "user_text": "️jieerms2\n会的不多，只会亿点点",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 1082453707,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "Cdckcdck",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1290260230",
+                        "fansCount": 959736,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "Renyi毅哥",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTI5MDI2MDIzMHx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoxNSwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p23.a.yximgs.com/uhead/AB/2025/12/26/15/BMjAyNTEyMjYxNTU0NTVfMTI5MDI2MDIzMF8xX2hkNTExXzY0OQ==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2025/12/26/15/BMjAyNTEyMjYxNTU0NTVfMTI5MDI2MDIzMF8xX2hkNTExXzY0OQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2025/12/26/15/BMjAyNTEyMjYxNTU0NTVfMTI5MDI2MDIzMF8xX2hkNTExXzY0OQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "商务：Renyishangwu",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 1290260230,
+                        "isFavorited": false
+                      },
+                      {
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/2602306369",
+                        "fansCount": 2354717,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "明天谁做东",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MjYwMjMwNjM2OXx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoxNiwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2022/07/01/19/BMjAyMjA3MDExOTQyMDhfMjYwMjMwNjM2OV8xX2hkMjM5Xzk2Nw==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2022/07/01/19/BMjAyMjA3MDExOTQyMDhfMjYwMjMwNjM2OV8xX2hkMjM5Xzk2Nw==_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2022/07/01/19/BMjAyMjA3MDExOTQyMDhfMjYwMjMwNjM2OV8xX2hkMjM5Xzk2Nw==_s.jpg"
+                          }
+                        ],
+                        "user_text": "记录办公室日常\n喜欢就点赞，关注吧！\n自己就是团队，无工会 \n周一至周五正片更新",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 2602306369,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "jiaweimeishi",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1923104328",
+                        "fansCount": 2244059,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "家味美食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTkyMzEwNDMyOHx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoxNywic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p23.a.yximgs.com/uhead/AB/2021/08/16/14/BMjAyMTA4MTYxNDUxNDNfMTkyMzEwNDMyOF8yX2hkMzExXzk0MQ==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2021/08/16/14/BMjAyMTA4MTYxNDUxNDNfMTkyMzEwNDMyOF8yX2hkMzExXzk0MQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2021/08/16/14/BMjAyMTA4MTYxNDUxNDNfMTkyMzEwNDMyOF8yX2hkMzExXzk0MQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "勇敢追梦坚持向前",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 1923104328,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "erzijie99345",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/236751726",
+                        "fansCount": 5804367,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "二子姐美食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MjM2NzUxNzI2fHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjE4LCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p23.a.yximgs.com/uhead/AB/2023/09/17/09/BMjAyMzA5MTcwOTA5MTBfMjM2NzUxNzI2XzFfaGQ4MjNfNzky_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2023/09/17/09/BMjAyMzA5MTcwOTA5MTBfMjM2NzUxNzI2XzFfaGQ4MjNfNzky_s.jpg"
+                          },
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2023/09/17/09/BMjAyMzA5MTcwOTA5MTBfMjM2NzUxNzI2XzFfaGQ4MjNfNzky_s.jpg"
+                          }
+                        ],
+                        "user_text": "不割韭菜，好物零食分享。\n给姐妹最省的价格✅\n不欺骗粉丝，感谢你们一直的陪伴\n合作：erzijie99345 备注，只加品牌方",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 236751726,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "zff199348",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/7049534",
+                        "fansCount": 2697234,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "赵又又🍤美食分享",
+                        "feedLogCtx": {
+                          "stidContainer": "In8xfDIwMDkzNTQ5NDA5Mzg2MjQxOTN8QkFTRTo3MDQ5NTM0fHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjE5LCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p23.a.yximgs.com/uhead/AB/2024/04/27/00/BMjAyNDA0MjcwMDU4NThfNzA0OTUzNF8xX2hkNDAyXzUyNQ==_s.jpg",
+                        "is_followed": 0,
+                        "living": {
+                          "serverExpTag": "feed_live|tSHVQ6SSAZ8|7049534|1_a/2009354940938624193_combsearchuser|{\"SearchSessionId\":\"MV80NzA1NjEwMzMyXzE3NzMwNjQ4MDA2NjJfXzUyNjY\"}",
+                          "liveStreamId": "tSHVQ6SSAZ8",
+                          "exp_tag": "1_a/2009354940938624193_combsearchuser",
+                          "livingType": 0
+                        },
+                        "headurls": [
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2024/04/27/00/BMjAyNDA0MjcwMDU4NThfNzA0OTUzNF8xX2hkNDAyXzUyNQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2024/04/27/00/BMjAyNDA0MjcwMDU4NThfNzA0OTUzNF8xX2hkNDAyXzUyNQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "每晚7:40开播来恰饭！\n️️️美食已开价 下面《店铺》自助下单～\n·\n直播间零食盲盒中奖于主页小店客服要单号\n·\n·商务onekiss111\n·",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 7049534,
+                        "isFavorited": false
+                      },
+                      {
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1762537448",
+                        "fansCount": 1266630,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "理查不会降落（草料哥）",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTc2MjUzNzQ0OHx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoyMCwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2023/06/21/18/BMjAyMzA2MjExODAwMzFfMTc2MjUzNzQ0OF8xX2hkMjI2XzUwNA==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2023/06/21/18/BMjAyMzA2MjExODAwMzFfMTc2MjUzNzQ0OF8xX2hkMjI2XzUwNA==_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2023/06/21/18/BMjAyMzA2MjExODAwMzFfMTc2MjUzNzQ0OF8xX2hkMjI2XzUwNA==_s.jpg"
+                          }
+                        ],
+                        "user_text": "是，头像是本人。\n对，我一米九三，饭量还可以。\n嗯，我在韩国上的女校…",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 1762537448,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "xmj166666",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1546238291",
+                        "fansCount": 1809749,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "熊猫君又来啦",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTU0NjIzODI5MXx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoyMSwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2022/01/20/16/BMjAyMjAxMjAxNjAxMDJfMTU0NjIzODI5MV8yX2hkMTYxXzUyNQ==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2022/01/20/16/BMjAyMjAxMjAxNjAxMDJfMTU0NjIzODI5MV8yX2hkMTYxXzUyNQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2022/01/20/16/BMjAyMjAxMjAxNjAxMDJfMTU0NjIzODI5MV8yX2hkMTYxXzUyNQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "持续更新，支持一下呗～",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 1546238291,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "BH000224",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1298767374",
+                        "fansCount": 7427402,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "兔姐姐美食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTI5ODc2NzM3NHx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoyMiwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2025/01/09/19/BMjAyNTAxMDkxOTM5MTVfMTI5ODc2NzM3NF8xX2hkMjg3XzUyNw==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2025/01/09/19/BMjAyNTAxMDkxOTM5MTVfMTI5ODc2NzM3NF8xX2hkMjg3XzUyNw==_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2025/01/09/19/BMjAyNTAxMDkxOTM5MTVfMTI5ODc2NzM3NF8xX2hkMjg3XzUyNw==_s.jpg"
+                          }
+                        ],
+                        "user_text": "作品都为家常做法，简单上手，\n喜欢的家人们，可以一起动手做起来。\n\n\n\n\n\n\n\ntujiejie224",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 1298767374,
+                        "isFavorited": false
+                      },
+                      {
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/3173626481",
+                        "fansCount": 267831,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "80美食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MzE3MzYyNjQ4MXx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoyMywic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2024/08/28/16/BMjAyNDA4MjgxNjI3NDVfMzE3MzYyNjQ4MV8xX2hkNTgwXzYyNw==_s.jpg",
+                        "is_followed": 0,
+                        "living": {
+                          "serverExpTag": "feed_live|hvAi6a0S3Vg|3173626481|1_a/2009354940938624193_combsearchuser|{\"SearchSessionId\":\"MV80NzA1NjEwMzMyXzE3NzMwNjQ4MDA2NjJfXzUyNjY\"}",
+                          "liveStreamId": "hvAi6a0S3Vg",
+                          "exp_tag": "1_a/2009354940938624193_combsearchuser",
+                          "livingType": 0
+                        },
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2024/08/28/16/BMjAyNDA4MjgxNjI3NDVfMzE3MzYyNjQ4MV8xX2hkNTgwXzYyNw==_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2024/08/28/16/BMjAyNDA4MjgxNjI3NDVfMzE3MzYyNjQ4MV8xX2hkNTgwXzYyNw==_s.jpg"
+                          }
+                        ],
+                        "user_text": "分享生活美食 \n一手货源，工厂直发\n没有小黄车的，直接进店铺选购哦！                                  ️售后问题 ‍♀️可直接联系订单客服。                                       实力源头厂家发货，品质有保障，售后无忧。超高性价比。\n️温馨提示：（不主动）添加私信任何人（主动）联系你们的都是骗子",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 3173626481,
+                        "isFavorited": false
+                      },
+                      {
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1314981809",
+                        "fansCount": 3926560,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "大沐沐爱美食.工厂直发",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTMxNDk4MTgwOXx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoyNCwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2021/08/16/15/BMjAyMTA4MTYxNTMxNTdfMTMxNDk4MTgwOV8yX2hkOTA0Xzk5MQ==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2021/08/16/15/BMjAyMTA4MTYxNTMxNTdfMTMxNDk4MTgwOV8yX2hkOTA0Xzk5MQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2021/08/16/15/BMjAyMTA4MTYxNTMxNTdfMTMxNDk4MTgwOV8yX2hkOTA0Xzk5MQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "厂家对接：damumu667788 \n每天都会上新，全品类破价！\n直接对接厂家，不经过中间商\n拒绝AB版厂家！",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 1314981809,
+                        "isFavorited": false
+                      },
+                      {
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/559070209",
+                        "fansCount": 878985,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "仔仔吃不饱",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6NTU5MDcwMjA5fHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjI1LCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2024/08/16/10/BMjAyNDA4MTYxMDI5MzJfNTU5MDcwMjA5XzFfaGQ0MDBfOTE1_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2024/08/16/10/BMjAyNDA4MTYxMDI5MzJfNTU5MDcwMjA5XzFfaGQ0MDBfOTE1_s.jpg"
+                          },
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2024/08/16/10/BMjAyNDA4MTYxMDI5MzJfNTU5MDcwMjA5XzFfaGQ0MDBfOTE1_s.jpg"
+                          }
+                        ],
+                        "user_text": "感谢大家喜欢和关注\n为了视频效果 加了人物特效\n我是来搞笑的 感谢大家支持🥰\n合作zaizaihxc（备注内容）",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 559070209,
+                        "isFavorited": false
+                      },
+                      {
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "hint": "发布相关作品",
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1355435721",
+                        "fansCount": 338042,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "哇塞几张",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTM1NTQzNTcyMXx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoyNiwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p23.a.yximgs.com/uhead/AB/2024/08/23/14/BMjAyNDA4MjMxNDQ5MTVfMTM1NTQzNTcyMV8xX2hkOF83_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2024/08/23/14/BMjAyNDA4MjMxNDQ5MTVfMTM1NTQzNTcyMV8xX2hkOF83_s.jpg"
+                          },
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2024/08/23/14/BMjAyNDA4MjMxNDQ5MTVfMTM1NTQzNTcyMV8xX2hkOF83_s.jpg"
+                          }
+                        ],
+                        "user_text": "ENFJ的摩羯座\n🥣爱美食 爱阅读 爱健身\n吃好喝好 人生的烦恼会少一半\n🥳欢迎来和我一起探索美食世界！",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 1355435721,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "song111222777",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/974276768",
+                        "fansCount": 6506163,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "美食宋姐一家人分享美食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6OTc0Mjc2NzY4fHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjI3LCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p4.a.yximgs.com/uhead/AB/2025/10/29/07/BMjAyNTEwMjkwNzU5NDlfOTc0Mjc2NzY4XzFfaGQ2ODRfNzAz_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2025/10/29/07/BMjAyNTEwMjkwNzU5NDlfOTc0Mjc2NzY4XzFfaGQ2ODRfNzAz_s.jpg"
+                          },
+                          {
+                            "cdn": "p2.a.yximgs.com",
+                            "url": "http://p2.a.yximgs.com/uhead/AB/2025/10/29/07/BMjAyNTEwMjkwNzU5NDlfOTc0Mjc2NzY4XzFfaGQ2ODRfNzAz_s.jpg"
+                          }
+                        ],
+                        "user_text": "感谢大家一如既往的支持，咱家每天下午1点直播到晚上7点，所有产品售后问题请直接联系订单内客服，打开对应的订单，输入，人工客服，感谢您的支持！！！如有重要事情可发私信跟主播说，感谢支持！！！",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 974276768,
+                        "isFavorited": false
+                      },
+                      {
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/1520652621",
+                        "fansCount": 3298757,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "谈先生美食教程",
+                        "feedLogCtx": {
+                          "stidContainer": "IoIBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MTUyMDY1MjYyMXx7InBnIjoic3VmIn18eyJiaXoiOiJzZWFyY2giLCJyYW5rIjoyOCwic3NpZCI6Ik1WODBOekExTmpFd016TXlYekUzTnpNd05qUTRNREEyTmpKZlh6VXlOalkifQ=="
+                        },
+                        "headurl": "http://p23.a.yximgs.com/uhead/AB/2021/10/02/14/BMjAyMTEwMDIxNDU2MjNfMTUyMDY1MjYyMV8yX2hkMTQxXzg2OQ==_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2021/10/02/14/BMjAyMTEwMDIxNDU2MjNfMTUyMDY1MjYyMV8yX2hkMTQxXzg2OQ==_s.jpg"
+                          },
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2021/10/02/14/BMjAyMTEwMDIxNDU2MjNfMTUyMDY1MjYyMV8yX2hkMTQxXzg2OQ==_s.jpg"
+                          }
+                        ],
+                        "user_text": "越努力越幸运",
+                        "visitorBeFollowed": false,
+                        "user_sex": "M",
+                        "user_id": 1520652621,
+                        "isFavorited": false
+                      },
+                      {
+                        "kwaiId": "qipeng2024",
+                        "extra": {
+                          "userInfoExposed": {
+                            "lineSecond": "2"
+                          }
+                        },
+                        "isBanned": false,
+                        "fans": false,
+                        "messageLink": "kwai://message/203731518",
+                        "fansCount": 4557702,
+                        "following": false,
+                        "verified": false,
+                        "user_name": "畅畅美食",
+                        "feedLogCtx": {
+                          "stidContainer": "IoEBMXwyMDA5MzU0OTQwOTM4NjI0MTkzfEJBU0U6MjAzNzMxNTE4fHsicGciOiJzdWYifXx7ImJpeiI6InNlYXJjaCIsInJhbmsiOjI5LCJzc2lkIjoiTVY4ME56QTFOakV3TXpNeVh6RTNOek13TmpRNE1EQTJOakpmWHpVeU5qWSJ9"
+                        },
+                        "headurl": "http://p23.a.yximgs.com/uhead/AB/2023/07/17/19/BMjAyMzA3MTcxOTQ5MTJfMjAzNzMxNTE4XzFfaGQ0NTJfNTY4_s.jpg",
+                        "is_followed": 0,
+                        "headurls": [
+                          {
+                            "cdn": "p23.a.yximgs.com",
+                            "url": "http://p23.a.yximgs.com/uhead/AB/2023/07/17/19/BMjAyMzA3MTcxOTQ5MTJfMjAzNzMxNTE4XzFfaGQ0NTJfNTY4_s.jpg"
+                          },
+                          {
+                            "cdn": "p4.a.yximgs.com",
+                            "url": "http://p4.a.yximgs.com/uhead/AB/2023/07/17/19/BMjAyMzA3MTcxOTQ5MTJfMjAzNzMxNTE4XzFfaGQ0NTJfNTY4_s.jpg"
+                          }
+                        ],
+                        "user_text": "人在异乡   不要生病\n好好吃饭 就不会想家",
+                        "visitorBeFollowed": false,
+                        "user_sex": "F",
+                        "user_id": 203731518,
+                        "isFavorited": false
+                      }
+                    ],
+                    "responseCode": 0
+                  }
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/kuaishou/search-video/v2": {
+      "get": {
+        "summary": "快手视频搜索 (V2)",
+        "deprecated": false,
+        "description": "获取快手视频搜索数据，包括视频ID、封面图片和描述，用于竞品分析、市场趋势和关键词监控以及品牌追踪。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "description": "此 API 服务的访问令牌。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "用于查找视频的搜索关键词。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "结果页码，从1开始。",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "业务结果状态码，0表示成功"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/VideoSearchResponse"
+                    }
+                  }
+                },
+                "example": {
+                  "code": 0,
+                  "data": {
+                    "result": 1,
+                    "recoPcursor": "no_more",
+                    "ussid": "MTRfNDcwNDQxMzgwN18xNzczMDY0ODAyMDcxX18zODcy",
+                    "portalFlag": true,
+                    "feeds": [
+                      {
+                        "type": 1,
+                        "duration": 152233,
+                        "liked": 0,
+                        "streamManifest": {
+                          "version": "1.0.0",
+                          "businessType": 2,
+                          "mediaType": 2,
+                          "videoId": "033d14ef3b715769"
+                        },
+                        "main_url": "http://p66-plat.wsukwai.com/upic/2025/03/30/16/BMjAyNTAzMzAxNjU2MjhfMTA0ODE3NzE3Ml8xNjA0OTc0NDk2OTdf...",
+                        "thumbnail_url": "http://p66-plat.wsukwai.com/upic/2025/03/30/16/BMjAyNTAzMzAxNjU2MjhfMTA0ODE3NzE3Ml8xNjA0OTc0NDk2OTdf...",
+                        "comment_count": 6650,
+                        "verified": false,
+                        "kwaiId": "yy157720",
+                        "following": 0,
+                        "user_sex": "F",
+                        "user_name": "园园爱吃喝",
+                        "time": "2025-03-30 16:57:07",
+                        "timestamp": 1743325027129,
+                        "like_count": 49533,
+                        "caption": "#老铁饭搭子召集令 #老铁的锅气江湖 #儿童趣味视频 #网红糖果",
+                        "forward_count": 0,
+                        "view_count": 3275481,
+                        "share_count": 6138,
+                        "photo_id": 5214605578063320000,
+                        "user_id": 1048177172
+                      }
+                    ],
+                    "pcursor": "1",
+                    "llsid": "2005611291594891794",
+                    "responseCode": 0
+                  }
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/kuaishou/get-video-comment/v1": {
+      "get": {
+        "summary": "快手视频评论 (V1)",
+        "deprecated": false,
+        "description": "",
+        "operationId": "getVideoComment",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "description": "此 API 服务的访问令牌",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "query",
+            "description": "视频的唯一数字照片ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pcursor",
+            "in": "query",
+            "description": "用于后续页面的分页游标",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功返回视频评论数据",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/kuaishou/get-user-detail/v1": {
+      "get": {
+        "summary": "快手用户资料 (V1)",
+        "deprecated": false,
+        "description": "获取快手用户资料数据，包括账户元数据、受众指标和验证相关字段，用于创作者研究、构建创作者档案、监控受众增长和账户状态。",
+        "operationId": "getUserDetailV1",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "description": "此 API 服务的访问令牌。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "description": "快手平台上的唯一用户ID。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "业务结果码，0表示成功",
+                      "type": "integer"
+                    },
+                    "data": {
+                      "": "#/components/schemas/UserProfileData"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "VideoSearchResponse": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "integer"
+          },
+          "recoPcursor": {
+            "type": "string"
+          },
+          "ussid": {
+            "type": "string"
+          },
+          "portalFlag": {
+            "type": "boolean"
+          },
+          "feeds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            }
+          },
+          "pcursor": {
+            "type": "string"
+          },
+          "llsid": {
+            "type": "string"
+          }
+        }
+      },
+      "FeedItem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "integer"
+          },
+          "duration": {
+            "type": "integer"
+          },
+          "liked": {
+            "type": "integer"
+          },
+          "streamManifest": {
+            "$ref": "#/components/schemas/StreamManifest"
+          },
+          "main_url": {
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "type": "string"
+          },
+          "comment_count": {
+            "type": "integer"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "kwaiId": {
+            "type": "string"
+          },
+          "following": {
+            "type": "integer"
+          },
+          "user_sex": {
+            "type": "string"
+          },
+          "user_name": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "integer"
+          },
+          "like_count": {
+            "type": "integer"
+          },
+          "caption": {
+            "type": "string"
+          },
+          "forward_count": {
+            "type": "integer"
+          },
+          "view_count": {
+            "type": "integer"
+          },
+          "share_count": {
+            "type": "integer"
+          },
+          "photo_id": {
+            "type": "integer"
+          },
+          "user_id": {
+            "type": "integer"
+          }
+        }
+      },
+      "StreamManifest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "businessType": {
+            "type": "integer"
+          },
+          "mediaType": {
+            "type": "integer"
+          },
+          "videoId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {},
+    "securitySchemes": {}
+  },
+  "servers": [],
+  "security": []
+}

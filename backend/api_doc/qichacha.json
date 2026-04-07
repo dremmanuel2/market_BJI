@@ -1,0 +1,1676 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "默认模块",
+    "description": "获取抖音巨量星图受众分布数据，包括人口统计和兴趣基础的受众细分，用于创作者评估、活动规划和市场研究。",
+    "version": "1.0.0"
+  },
+  "tags": [],
+  "paths": {
+    "/ECIInfoVerify/GetInfo": {
+      "get": {
+        "summary": "企业工商详情",
+        "deprecated": false,
+        "description": "全方位的企业工商详情，包含企业基本照面信息、股东信息（含股比）、主要人员、分支机构、变更信息、行业分类、企业画像等信息。助您一步到位获取该企业的关键信息。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "应用APPKEY（账号安全页面查询）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "searchKey",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "搜索关键词（统一社会信用代码、企业名称、QccCode）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Token",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "验证加密值 Md5(key+Timespan+SecretKey) 加密的32位大写字符串",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Timespan",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "精确到秒的Unix时间戳",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "Result": {
+                      "type": "object",
+                      "description": "企业详细信息主体",
+                      "properties": {
+                        "Partners": {
+                          "type": "array",
+                          "description": "工商登记股东信息（返回前100条）",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "KeyNo": {
+                                "type": "string",
+                                "description": "主键"
+                              },
+                              "StockName": {
+                                "type": "string",
+                                "description": "投资人"
+                              },
+                              "StockType": {
+                                "type": "string",
+                                "description": "投资人类型"
+                              },
+                              "StockPercent": {
+                                "type": "string",
+                                "description": "持股比例"
+                              },
+                              "ShouldCapi": {
+                                "type": "string",
+                                "description": "认缴出资额/持股数",
+                                "nullable": true
+                              },
+                              "SubscribedCapital": {
+                                "type": "string",
+                                "description": "认缴出资额数额",
+                                "nullable": true
+                              },
+                              "SubscribedCapitalUnit": {
+                                "type": "string",
+                                "description": "认缴出资额单位",
+                                "nullable": true
+                              },
+                              "SubscribedCapitalCCY": {
+                                "type": "string",
+                                "description": "认缴出资额币种",
+                                "nullable": true
+                              },
+                              "ShoudDate": {
+                                "type": "string",
+                                "description": "认缴出资时间",
+                                "nullable": true
+                              },
+                              "InvestType": {
+                                "type": "string",
+                                "description": "认缴出资方式（保留字段）",
+                                "nullable": true
+                              },
+                              "InvestName": {
+                                "type": "string",
+                                "description": "实缴出资方式（保留字段）",
+                                "nullable": true
+                              },
+                              "RealCapi": {
+                                "type": "string",
+                                "description": "实缴出资额",
+                                "nullable": true
+                              },
+                              "PaidUpCapital": {
+                                "type": "string",
+                                "description": "实缴出资额数额",
+                                "nullable": true
+                              },
+                              "PaidUpCapitalUnit": {
+                                "type": "string",
+                                "description": "实缴出资额单位",
+                                "nullable": true
+                              },
+                              "PaidUpCapitalCCY": {
+                                "type": "string",
+                                "description": "实缴出资额币种",
+                                "nullable": true
+                              },
+                              "CapiDate": {
+                                "type": "string",
+                                "description": "实缴时间",
+                                "nullable": true
+                              },
+                              "TagsList": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "股东标签数组"
+                              },
+                              "FinalBenefitPercent": {
+                                "type": "string",
+                                "description": "最终受益股份",
+                                "nullable": true
+                              },
+                              "RelatedProduct": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "Id": {
+                                        "type": "string",
+                                        "description": "产品ID"
+                                      },
+                                      "Name": {
+                                        "type": "string",
+                                        "description": "产品名称"
+                                      },
+                                      "Round": {
+                                        "type": "string",
+                                        "description": "融资轮次"
+                                      },
+                                      "FinancingCount": {
+                                        "type": "string",
+                                        "description": "融资次数"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "关联产品"
+                              },
+                              "RelatedOrg": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "Id": {
+                                        "type": "string",
+                                        "description": "机构ID"
+                                      },
+                                      "Name": {
+                                        "type": "string",
+                                        "description": "机构名称"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "关联机构"
+                              },
+                              "Area": {
+                                "type": "string",
+                                "description": "国籍（或地区）/注册地"
+                              }
+                            }
+                          }
+                        },
+                        "Employees": {
+                          "type": "array",
+                          "description": "主要人员（返回前100条）",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "KeyNo": {
+                                "type": "string",
+                                "description": "主键"
+                              },
+                              "Name": {
+                                "type": "string",
+                                "description": "名称"
+                              },
+                              "Job": {
+                                "type": "string",
+                                "description": "职位"
+                              }
+                            }
+                          }
+                        },
+                        "Branches": {
+                          "type": "array",
+                          "description": "分支机构（返回前100条）",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "CompanyId": {
+                                "type": "string",
+                                "description": "公司主键"
+                              },
+                              "RegNo": {
+                                "type": "string",
+                                "description": "组织机构代码/注册号（优先返回组织机构代码，不存在时返回注册号）"
+                              },
+                              "Name": {
+                                "type": "string",
+                                "description": "名称"
+                              },
+                              "BelongOrg": {
+                                "type": "string",
+                                "description": "登记机关"
+                              },
+                              "CreditCode": {
+                                "type": "string",
+                                "description": "统一社会信用代码"
+                              },
+                              "OperName": {
+                                "type": "string",
+                                "description": "法定代表人姓名（保留字段）"
+                              }
+                            }
+                          }
+                        },
+                        "ChangeRecords": {
+                          "type": "array",
+                          "description": "变更信息（返回前100条）",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "ProjectName": {
+                                "type": "string",
+                                "description": "变更事项"
+                              },
+                              "BeforeContent": {
+                                "type": "string",
+                                "description": "变更前内容"
+                              },
+                              "AfterContent": {
+                                "type": "string",
+                                "description": "变更后内容"
+                              },
+                              "ChangeDate": {
+                                "type": "string",
+                                "description": "变更日期"
+                              }
+                            }
+                          }
+                        },
+                        "ContactInfo": {
+                          "type": "object",
+                          "description": "联系信息",
+                          "properties": {
+                            "WebSite": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "Name": {
+                                    "type": "string",
+                                    "description": "网址名称",
+                                    "nullable": true
+                                  },
+                                  "Url": {
+                                    "type": "string",
+                                    "description": "网址地址"
+                                  }
+                                }
+                              }
+                            },
+                            "PhoneNumber": {
+                              "type": "string",
+                              "description": "联系电话",
+                              "nullable": true
+                            },
+                            "Email": {
+                              "type": "string",
+                              "description": "邮箱",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "Industry": {
+                          "type": "object",
+                          "description": "国民行业分类",
+                          "properties": {
+                            "IndustryCode": {
+                              "type": "string",
+                              "description": "行业门类code"
+                            },
+                            "Industry": {
+                              "type": "string",
+                              "description": "行业门类描述"
+                            },
+                            "SubIndustryCode": {
+                              "type": "string",
+                              "description": "行业大类code",
+                              "nullable": true
+                            },
+                            "SubIndustry": {
+                              "type": "string",
+                              "description": "行业大类描述",
+                              "nullable": true
+                            },
+                            "MiddleCategoryCode": {
+                              "type": "string",
+                              "description": "行业中类code",
+                              "nullable": true
+                            },
+                            "MiddleCategory": {
+                              "type": "string",
+                              "description": "行业中类描述",
+                              "nullable": true
+                            },
+                            "SmallCategoryCode": {
+                              "type": "string",
+                              "description": "行业小类code",
+                              "nullable": true
+                            },
+                            "SmallCategory": {
+                              "type": "string",
+                              "description": "行业小类描述",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "Area": {
+                          "type": "object",
+                          "description": "行政区域",
+                          "properties": {
+                            "Province": {
+                              "type": "string",
+                              "description": "省份"
+                            },
+                            "City": {
+                              "type": "string",
+                              "description": "城市"
+                            },
+                            "County": {
+                              "type": "string",
+                              "description": "区域"
+                            }
+                          }
+                        },
+                        "RevokeInfo": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "CancelReason": {
+                                  "type": "string",
+                                  "description": "注销原因",
+                                  "nullable": true
+                                },
+                                "CancelDate": {
+                                  "type": "string",
+                                  "description": "注销日期（如“2022-01-01”）",
+                                  "nullable": true
+                                },
+                                "RevokeDate": {
+                                  "type": "string",
+                                  "description": "吊销日期",
+                                  "nullable": true
+                                },
+                                "RevokeReason": {
+                                  "type": "string",
+                                  "description": "吊销原因",
+                                  "nullable": true
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "注销吊销信息"
+                        },
+                        "EmergingIndustyList": {
+                          "type": "array",
+                          "description": "新兴行业分类（保留字段）",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "PrimaryCode": {
+                                "type": "string",
+                                "description": "一级分类Code"
+                              },
+                              "PrimaryDes": {
+                                "type": "string",
+                                "description": "一级分类描述"
+                              },
+                              "SecondaryList": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "SecondaryCode": {
+                                      "type": "string",
+                                      "description": "二级分类Code"
+                                    },
+                                    "SecondaryDes": {
+                                      "type": "string",
+                                      "description": "二级分类描述"
+                                    },
+                                    "TertiaryList": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "TertiaryCode": {
+                                            "type": "string",
+                                            "description": "三级分类Code"
+                                          },
+                                          "TertiaryDes": {
+                                            "type": "string",
+                                            "description": "三级分类描述"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "InsuredCount": {
+                          "type": "string",
+                          "description": "参保人数",
+                          "nullable": true
+                        },
+                        "EnglishName": {
+                          "type": "string",
+                          "description": "英文名",
+                          "nullable": true
+                        },
+                        "PersonScope": {
+                          "type": "string",
+                          "description": "人员规模",
+                          "nullable": true
+                        },
+                        "IXCode": {
+                          "type": "string",
+                          "description": "进出口企业代码",
+                          "nullable": true
+                        },
+                        "TagList": {
+                          "type": "array",
+                          "description": "企业标签/企业画像",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "Type": {
+                                "type": "string",
+                                "description": "类型"
+                              },
+                              "Name": {
+                                "type": "string",
+                                "description": "类型说明"
+                              }
+                            }
+                          }
+                        },
+                        "ARContactList": {
+                          "type": "array",
+                          "description": "最新企业年报中的联系方式",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "ContactNo": {
+                                "type": "string",
+                                "description": "企业联系电话"
+                              },
+                              "EmailAddress": {
+                                "type": "string",
+                                "description": "电子邮箱"
+                              },
+                              "Address": {
+                                "type": "string",
+                                "description": "企业通讯地址"
+                              }
+                            }
+                          }
+                        },
+                        "EconKindCodeList": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "企业类型数组"
+                        },
+                        "KeyNo": {
+                          "type": "string",
+                          "description": "主键"
+                        },
+                        "QccCode": {
+                          "type": "string",
+                          "description": "企查查编码（企查查科技股份有限公司推出的，全球各类商业实体的唯一识别码）"
+                        },
+                        "Name": {
+                          "type": "string",
+                          "description": "企业名称"
+                        },
+                        "No": {
+                          "type": "string",
+                          "description": "根据企业性质返回不同值（对中国境内企业返回工商注册号，对中国香港/台湾企业返回企业编号）"
+                        },
+                        "BelongOrg": {
+                          "type": "string",
+                          "description": "登记机关"
+                        },
+                        "OperId": {
+                          "type": "string",
+                          "description": "法定代表人ID"
+                        },
+                        "OperName": {
+                          "type": "string",
+                          "description": "法定代表人名称"
+                        },
+                        "DesignatedRepresentativeList": {
+                          "type": "array",
+                          "description": "委派代表",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "PartnerName": {
+                                "type": "string",
+                                "description": "合伙人名称"
+                              },
+                              "DelegatedName": {
+                                "type": "string",
+                                "description": "委派代表名称"
+                              }
+                            }
+                          }
+                        },
+                        "StartDate": {
+                          "type": "string",
+                          "description": "成立日期"
+                        },
+                        "EndDate": {
+                          "type": "string",
+                          "description": "吊销日期（保留字段）"
+                        },
+                        "Status": {
+                          "type": "string",
+                          "description": "登记状态"
+                        },
+                        "Province": {
+                          "type": "string",
+                          "description": "省份"
+                        },
+                        "UpdatedDate": {
+                          "type": "string",
+                          "description": "更新日期"
+                        },
+                        "CreditCode": {
+                          "type": "string",
+                          "description": "统一社会信用代码（或商业登记号码）"
+                        },
+                        "RegistCapi": {
+                          "type": "string",
+                          "description": "注册资本"
+                        },
+                        "RegisteredCapital": {
+                          "type": "string",
+                          "description": "注册资本数额"
+                        },
+                        "RegisteredCapitalUnit": {
+                          "type": "string",
+                          "description": "注册资本单位"
+                        },
+                        "RegisteredCapitalCCY": {
+                          "type": "string",
+                          "description": "注册资本币种"
+                        },
+                        "EconKind": {
+                          "type": "string",
+                          "description": "企业类型"
+                        },
+                        "Address": {
+                          "type": "string",
+                          "description": "注册地址"
+                        },
+                        "Scope": {
+                          "type": "string",
+                          "description": "经营范围"
+                        },
+                        "TermStart": {
+                          "type": "string",
+                          "description": "营业期限始"
+                        },
+                        "TermEnd": {
+                          "type": "string",
+                          "description": "营业期限至"
+                        },
+                        "CheckDate": {
+                          "type": "string",
+                          "description": "核准日期"
+                        },
+                        "OrgNo": {
+                          "type": "string",
+                          "description": "组织机构代码"
+                        },
+                        "IsOnStock": {
+                          "type": "string",
+                          "description": "是否上市（0-未上市，1-上市）"
+                        },
+                        "StockNumber": {
+                          "type": "string",
+                          "description": "股票代码（若A股和港股同时存在，优先返回A股代码）",
+                          "nullable": true
+                        },
+                        "StockType": {
+                          "type": "string",
+                          "description": "上市类型（A股、港股、美股、新三板、新四板）",
+                          "nullable": true
+                        },
+                        "OriginalName": {
+                          "type": "array",
+                          "description": "曾用名",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "Name": {
+                                "type": "string",
+                                "description": "曾用名"
+                              },
+                              "ChangeDate": {
+                                "type": "string",
+                                "description": "变更日期"
+                              }
+                            }
+                          }
+                        },
+                        "ImageUrl": {
+                          "type": "string",
+                          "description": "企业Logo地址",
+                          "nullable": true
+                        },
+                        "EntType": {
+                          "type": "string",
+                          "description": "企业性质（0-大陆企业，1-社会组织，4-事业单位，7-医院，9-律师事务所，10-学校，11-机关单位，-1-其他）"
+                        },
+                        "RecCap": {
+                          "type": "string",
+                          "description": "实缴资本"
+                        },
+                        "PaidUpCapital": {
+                          "type": "string",
+                          "description": "实缴出资额数额"
+                        },
+                        "PaidUpCapitalUnit": {
+                          "type": "string",
+                          "description": "实缴出资额单位"
+                        },
+                        "PaidUpCapitalCCY": {
+                          "type": "string",
+                          "description": "实缴出资额币种"
+                        },
+                        "AreaCode": {
+                          "type": "string",
+                          "description": "行政区划代码"
+                        }
+                      },
+                      "required": [
+                        "KeyNo",
+                        "Name",
+                        "CreditCode",
+                        "Status",
+                        "StartDate"
+                      ]
+                    },
+                    "Status": {
+                      "type": "string",
+                      "description": "响应状态码，如 '200'"
+                    },
+                    "Message": {
+                      "type": "string",
+                      "description": "响应消息，如 '【有效请求】查询成功'"
+                    },
+                    "OrderNumber": {
+                      "type": "string",
+                      "description": "订单号/请求流水号"
+                    }
+                  },
+                  "required": [
+                    "Result",
+                    "Status",
+                    "Message"
+                  ]
+                },
+                "example": {
+                  "Status": "200",
+                  "Message": "【有效请求】查询成功",
+                  "OrderNumber": "ECIINFOVERIFY2026040111290315724386",
+                  "Result": {
+                    "QccCode": "QHK7KSJ43D",
+                    "Partners": null,
+                    "Employees": null,
+                    "Branches": null,
+                    "ChangeRecords": [],
+                    "ContactInfo": null,
+                    "Industry": null,
+                    "EmergingIndustyList": [],
+                    "InsuredCount": "",
+                    "EnglishName": "BEJING TECHNOLOGY LIMITED",
+                    "PersonScope": "",
+                    "IXCode": "",
+                    "TagList": [
+                      {
+                        "Type": "112",
+                        "Name": "中国香港"
+                      }
+                    ],
+                    "ARContactList": null,
+                    "EconKindCodeList": null,
+                    "KeyNo": "h3e9pymihbrav33j35sekar5mvem33pj3j",
+                    "Name": "北京科技有限公司",
+                    "No": "0707639",
+                    "BelongOrg": "",
+                    "OperId": "",
+                    "OperName": "",
+                    "DesignatedRepresentativeList": [],
+                    "StartDate": "2000-03-13",
+                    "EndDate": "",
+                    "Status": "已告解散",
+                    "Province": "",
+                    "UpdatedDate": "2026-02-13 07:14:10",
+                    "CreditCode": "C0707639",
+                    "RegistCapi": "",
+                    "RegisteredCapital": "",
+                    "RegisteredCapitalUnit": "",
+                    "RegisteredCapitalCCY": "",
+                    "EconKind": "私人股份有限公司",
+                    "Address": "",
+                    "Scope": "",
+                    "TermStart": "",
+                    "TermEnd": "",
+                    "CheckDate": "",
+                    "OrgNo": "",
+                    "IsOnStock": "0",
+                    "StockNumber": "",
+                    "StockType": "",
+                    "OriginalName": null,
+                    "ImageUrl": "",
+                    "EntType": "-1",
+                    "RecCap": "",
+                    "PaidUpCapital": "",
+                    "PaidUpCapitalUnit": "",
+                    "PaidUpCapitalCCY": "",
+                    "RevokeInfo": null,
+                    "Area": null,
+                    "AreaCode": "",
+                    "TeamEnd": ""
+                  }
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/FuzzySearch/GetList": {
+      "get": {
+        "summary": "企业模糊搜索",
+        "deprecated": false,
+        "description": "通过搜索关键字（如企业名、人名、产品名、地址、电话、经营范围等）获取匹配搜索条件的企业，每次请求返回最多5条记录，返回结果包括但不限于企业名称、法定代表人名称、企业状态、成立日期、统一社会信用代码、注册号等信息。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "应用的唯一标识符 (APPKEY)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "searchKey",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "搜索关键词（支持企业名、人名、产品名、地址、电话、经营范围等）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageIndex",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "页码，默认为第1页",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Token",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "验证加密值，由 MD5(key + Timespan + SecretKey) 生成的32位大写字符串",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Timespan",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "精确到秒的 Unix 时间戳",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "Paging": {
+                      "type": "object",
+                      "properties": {
+                        "PageSize": {
+                          "type": "integer",
+                          "description": "每页返回的记录数"
+                        },
+                        "PageIndex": {
+                          "type": "integer",
+                          "description": "当前页码"
+                        },
+                        "TotalRecords": {
+                          "type": "integer",
+                          "description": "总记录数"
+                        }
+                      },
+                      "required": [
+                        "PageSize",
+                        "PageIndex",
+                        "TotalRecords"
+                      ]
+                    },
+                    "Result": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "KeyNo": {
+                            "type": "string",
+                            "description": "企业的唯一主键"
+                          },
+                          "Name": {
+                            "type": "string",
+                            "description": "企业名称"
+                          },
+                          "CreditCode": {
+                            "type": "string",
+                            "description": "统一社会信用代码（查询中国香港企业时，返回商业登记号码）"
+                          },
+                          "StartDate": {
+                            "type": "string",
+                            "description": "成立日期，格式为 YYYY-MM-DD"
+                          },
+                          "OperName": {
+                            "type": "string",
+                            "description": "法定代表人姓名"
+                          },
+                          "Status": {
+                            "type": "string",
+                            "description": "企业状态（如：存续、注销等）"
+                          },
+                          "No": {
+                            "type": "string",
+                            "description": "注册号（查询中国香港企业时，返回企业编号）"
+                          },
+                          "Address": {
+                            "type": "string",
+                            "description": "注册地址"
+                          }
+                        },
+                        "required": [
+                          "KeyNo",
+                          "Name",
+                          "CreditCode",
+                          "StartDate",
+                          "OperName",
+                          "Status",
+                          "No",
+                          "Address"
+                        ]
+                      }
+                    },
+                    "Status": {
+                      "type": "string",
+                      "description": "API 调用状态码，'200' 表示成功"
+                    },
+                    "Message": {
+                      "type": "string",
+                      "description": "API 调用结果描述信息"
+                    },
+                    "OrderNumber": {
+                      "type": "string",
+                      "description": "本次查询的订单编号，用于追踪请求"
+                    }
+                  },
+                  "required": [
+                    "Paging",
+                    "Result",
+                    "Status",
+                    "Message",
+                    "OrderNumber"
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/EnterpriseInfo/Verify": {
+      "get": {
+        "summary": "企业信息核验",
+        "deprecated": false,
+        "description": "支持各类型企业信息准确性校验，广泛应用于金融服务身份核实、互联网平台商家入驻资质审查、供应链上下游信息核实等场景，返回包括工商照面信息、上市信息、注销吊销信息、联系信息、企业坐标经纬度、开票信息、小微企业标识、企业规模、英文名来源、企查查行业等信息。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "example": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "应用的唯一标识符（APPKEY）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "searchKey",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "example": "搜索关键词（支持统一社会信用代码或企业名称）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Token",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "验证加密值，由 MD5(key + Timespan + SecretKey) 生成的32位大写字符串",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Timespan",
+            "in": "header",
+            "description": "",
+            "required": true,
+            "example": "精确到秒的 Unix 时间戳",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "Status": {
+                      "type": "string",
+                      "description": "API 调用状态码，'200' 表示成功"
+                    },
+                    "Message": {
+                      "type": "string",
+                      "description": "API 调用结果描述信息"
+                    },
+                    "OrderNumber": {
+                      "type": "string",
+                      "description": "本次查询的订单编号，用于追踪请求"
+                    },
+                    "Result": {
+                      "type": "object",
+                      "properties": {
+                        "VerifyResult": {
+                          "type": "integer",
+                          "description": "数据是否存在（1-存在，0-不存在）"
+                        },
+                        "Data": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "KeyNo": {
+                                  "type": "string",
+                                  "description": "企业的唯一主键"
+                                },
+                                "Name": {
+                                  "type": "string",
+                                  "description": "企业名称"
+                                },
+                                "CreditCode": {
+                                  "type": "string",
+                                  "description": "根据企业性质返回不同值（对中国境内企业返回统一社会信用代码，对中国香港企业返回商业登记号码）"
+                                },
+                                "OperName": {
+                                  "type": "string",
+                                  "description": "法定代表人"
+                                },
+                                "DesignatedRepresentativeList": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "PartnerName": {
+                                        "type": "string",
+                                        "description": "合伙人名称"
+                                      },
+                                      "DelegatedName": {
+                                        "type": "string",
+                                        "description": "委派代表名称"
+                                      }
+                                    },
+                                    "required": [
+                                      "PartnerName",
+                                      "DelegatedName"
+                                    ]
+                                  }
+                                },
+                                "Status": {
+                                  "type": "string",
+                                  "description": "登记状态"
+                                },
+                                "StartDate": {
+                                  "type": "string",
+                                  "description": "成立日期（如“2022-01-01”）"
+                                },
+                                "RegistCapi": {
+                                  "type": "string",
+                                  "description": "注册资本（含单位）"
+                                },
+                                "RegisteredCapital": {
+                                  "type": "string",
+                                  "description": "注册资本数额"
+                                },
+                                "RegisteredCapitalUnit": {
+                                  "type": "string",
+                                  "description": "注册资本单位"
+                                },
+                                "RegisteredCapitalCCY": {
+                                  "type": "string",
+                                  "description": "注册资本币种"
+                                },
+                                "RealCapi": {
+                                  "type": "string",
+                                  "description": "实缴资本（含单位）"
+                                },
+                                "PaidUpCapital": {
+                                  "type": "string",
+                                  "description": "实缴出资额数额"
+                                },
+                                "PaidUpCapitalUnit": {
+                                  "type": "string",
+                                  "description": "实缴出资额单位"
+                                },
+                                "PaidUpCapitalCCY": {
+                                  "type": "string",
+                                  "description": "实缴出资额币种"
+                                },
+                                "OrgNo": {
+                                  "type": "string",
+                                  "description": "组织机构代码"
+                                },
+                                "No": {
+                                  "type": "string",
+                                  "description": "根据企业性质返回不同值（对中国境内企业返回工商注册号，对中国香港/台湾企业返回企业编号）"
+                                },
+                                "TaxNo": {
+                                  "type": "string",
+                                  "description": "纳税人识别号"
+                                },
+                                "EconKind": {
+                                  "type": "string",
+                                  "description": "企业类型"
+                                },
+                                "TermStart": {
+                                  "type": "string",
+                                  "description": "营业期限开始日期"
+                                },
+                                "TermEnd": {
+                                  "type": "string",
+                                  "description": "营业期限终止日期"
+                                },
+                                "TaxpayerType": {
+                                  "type": "string",
+                                  "description": "纳税人资质"
+                                },
+                                "PersonScope": {
+                                  "type": "string",
+                                  "description": "人员规模"
+                                },
+                                "InsuredCount": {
+                                  "type": "string",
+                                  "description": "参保人数"
+                                },
+                                "CheckDate": {
+                                  "type": "string",
+                                  "description": "核准日期"
+                                },
+                                "AreaCode": {
+                                  "type": "string",
+                                  "description": "所属地区代码"
+                                },
+                                "Area": {
+                                  "type": "object",
+                                  "properties": {
+                                    "Province": {
+                                      "type": "string",
+                                      "description": "省份"
+                                    },
+                                    "City": {
+                                      "type": "string",
+                                      "description": "城市"
+                                    },
+                                    "County": {
+                                      "type": "string",
+                                      "description": "区域"
+                                    }
+                                  },
+                                  "required": [
+                                    "Province",
+                                    "City",
+                                    "County"
+                                  ]
+                                },
+                                "BelongOrg": {
+                                  "type": "string",
+                                  "description": "登记机关"
+                                },
+                                "ImExCode": {
+                                  "type": "string",
+                                  "description": "进出口企业代码"
+                                },
+                                "Industry": {
+                                  "type": "object",
+                                  "properties": {
+                                    "IndustryCode": {
+                                      "type": "string",
+                                      "description": "行业门类code"
+                                    },
+                                    "Industry": {
+                                      "type": "string",
+                                      "description": "行业门类描述"
+                                    },
+                                    "SubIndustryCode": {
+                                      "type": "string",
+                                      "description": "行业大类code"
+                                    },
+                                    "SubIndustry": {
+                                      "type": "string",
+                                      "description": "行业大类描述"
+                                    },
+                                    "MiddleCategoryCode": {
+                                      "type": "string",
+                                      "description": "行业中类code"
+                                    },
+                                    "MiddleCategory": {
+                                      "type": "string",
+                                      "description": "行业中类描述"
+                                    },
+                                    "SmallCategoryCode": {
+                                      "type": "string",
+                                      "description": "行业小类code"
+                                    },
+                                    "SmallCategory": {
+                                      "type": "string",
+                                      "description": "行业小类描述"
+                                    }
+                                  },
+                                  "required": [
+                                    "IndustryCode",
+                                    "Industry",
+                                    "SubIndustryCode",
+                                    "SubIndustry",
+                                    "MiddleCategoryCode",
+                                    "MiddleCategory",
+                                    "SmallCategoryCode",
+                                    "SmallCategory"
+                                  ]
+                                },
+                                "EnglishName": {
+                                  "type": "string",
+                                  "description": "英文名"
+                                },
+                                "Address": {
+                                  "type": "string",
+                                  "description": "注册地址"
+                                },
+                                "AddressPostalCode": {
+                                  "type": "string",
+                                  "description": "注册地址邮编"
+                                },
+                                "AnnualAddress": {
+                                  "type": "string",
+                                  "description": "通信地址"
+                                },
+                                "AnnualAddressPostalCode": {
+                                  "type": "string",
+                                  "description": "通信地址邮编"
+                                },
+                                "Scope": {
+                                  "type": "string",
+                                  "description": "经营范围"
+                                },
+                                "EntType": {
+                                  "type": "string",
+                                  "description": "企业性质（0-大陆企业，1-社会组织，4-事业单位，7-医院，9-律师事务所，10-学校，11-机关单位，-1-其他）"
+                                },
+                                "OrgCodeList": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "PrimaryCode": {
+                                        "type": "string",
+                                        "description": "一级分类Code"
+                                      },
+                                      "SecondaryCode": {
+                                        "type": "string",
+                                        "description": "二级分类Code"
+                                      }
+                                    },
+                                    "required": [
+                                      "PrimaryCode",
+                                      "SecondaryCode"
+                                    ]
+                                  }
+                                },
+                                "ImageUrl": {
+                                  "type": "string",
+                                  "description": "企业Logo地址"
+                                },
+                                "RevokeInfo": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "CancelDate": {
+                                          "type": "string",
+                                          "description": "注销日期"
+                                        },
+                                        "CancelReason": {
+                                          "type": "string",
+                                          "description": "注销原因"
+                                        },
+                                        "RevokeDate": {
+                                          "type": "string",
+                                          "description": "吊销日期"
+                                        },
+                                        "RevokeReason": {
+                                          "type": "string",
+                                          "description": "吊销原因"
+                                        }
+                                      },
+                                      "required": [
+                                        "CancelDate",
+                                        "CancelReason",
+                                        "RevokeDate",
+                                        "RevokeReason"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "OriginalName": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "Name": {
+                                        "type": "string",
+                                        "description": "曾用名"
+                                      },
+                                      "ChangeDate": {
+                                        "type": "string",
+                                        "description": "变更日期"
+                                      }
+                                    },
+                                    "required": [
+                                      "Name",
+                                      "ChangeDate"
+                                    ]
+                                  }
+                                },
+                                "StockInfo": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "StockNumber": {
+                                          "type": "string",
+                                          "description": "股票代码"
+                                        },
+                                        "StockType": {
+                                          "type": "string",
+                                          "description": "上市类型（A股、港股、美股、新三板、新四板）"
+                                        }
+                                      },
+                                      "required": [
+                                        "StockNumber",
+                                        "StockType"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "ContactInfo": {
+                                  "type": "object",
+                                  "properties": {
+                                    "WebSiteList": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "网址列表"
+                                    },
+                                    "Email": {
+                                      "type": "string",
+                                      "description": "邮箱"
+                                    },
+                                    "MoreEmailList": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "Email": {
+                                            "type": "string",
+                                            "description": "邮箱"
+                                          },
+                                          "Source": {
+                                            "type": "string",
+                                            "description": "来源（如“互联网”）"
+                                          }
+                                        },
+                                        "required": [
+                                          "Email",
+                                          "Source"
+                                        ]
+                                      }
+                                    },
+                                    "Tel": {
+                                      "type": "string",
+                                      "description": "联系电话"
+                                    },
+                                    "MoreTelList": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "Tel": {
+                                            "type": "string",
+                                            "description": "电话"
+                                          },
+                                          "Source": {
+                                            "type": "string",
+                                            "description": "来源（如“互联网”）"
+                                          }
+                                        },
+                                        "required": [
+                                          "Tel",
+                                          "Source"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "WebSiteList",
+                                    "Email",
+                                    "MoreEmailList",
+                                    "Tel",
+                                    "MoreTelList"
+                                  ]
+                                },
+                                "LongLat": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "Longitude": {
+                                          "type": "string",
+                                          "description": "经度"
+                                        },
+                                        "Latitude": {
+                                          "type": "string",
+                                          "description": "纬度"
+                                        }
+                                      },
+                                      "required": [
+                                        "Longitude",
+                                        "Latitude"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "BankInfo": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "Bank": {
+                                          "type": "string",
+                                          "description": "开户行"
+                                        },
+                                        "BankAccount": {
+                                          "type": "string",
+                                          "description": "开户行账号"
+                                        },
+                                        "Name": {
+                                          "type": "string",
+                                          "description": "企业名称"
+                                        },
+                                        "CreditCode": {
+                                          "type": "string",
+                                          "description": "企业税号"
+                                        },
+                                        "Address": {
+                                          "type": "string",
+                                          "description": "企业地址"
+                                        },
+                                        "Tel": {
+                                          "type": "string",
+                                          "description": "电话号码"
+                                        }
+                                      },
+                                      "required": [
+                                        "Bank",
+                                        "BankAccount",
+                                        "Name",
+                                        "CreditCode",
+                                        "Address",
+                                        "Tel"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "IsSmall": {
+                                  "type": "string",
+                                  "description": "是否是小微企业（1-是，0-不是）"
+                                },
+                                "Scale": {
+                                  "type": "string",
+                                  "description": "企业规模（L-大型，M-中型，S-小型，XS-微型）"
+                                },
+                                "QccIndustry": {
+                                  "type": "object",
+                                  "properties": {
+                                    "AName": {
+                                      "type": "string",
+                                      "description": "一级分类名称"
+                                    },
+                                    "BName": {
+                                      "type": "string",
+                                      "description": "二级分类名称"
+                                    },
+                                    "CName": {
+                                      "type": "string",
+                                      "description": "三级分类名称"
+                                    },
+                                    "DName": {
+                                      "type": "string",
+                                      "description": "四级分类名称"
+                                    }
+                                  },
+                                  "required": [
+                                    "AName",
+                                    "BName",
+                                    "CName",
+                                    "DName"
+                                  ]
+                                },
+                                "IsOfficialEnglish": {
+                                  "type": "string",
+                                  "description": "英文名来源（1-官方标识 ，0-非官方标识，-1-未标识）"
+                                }
+                              },
+                              "required": [
+                                "KeyNo",
+                                "Name",
+                                "CreditCode",
+                                "OperName",
+                                "Status",
+                                "StartDate",
+                                "RegistCapi",
+                                "RegisteredCapital",
+                                "RegisteredCapitalUnit",
+                                "RegisteredCapitalCCY",
+                                "RealCapi",
+                                "PaidUpCapital",
+                                "PaidUpCapitalUnit",
+                                "PaidUpCapitalCCY",
+                                "OrgNo",
+                                "No",
+                                "TaxNo",
+                                "EconKind",
+                                "TermStart",
+                                "TermEnd",
+                                "TaxpayerType",
+                                "PersonScope",
+                                "InsuredCount",
+                                "CheckDate",
+                                "AreaCode",
+                                "Area",
+                                "BelongOrg",
+                                "ImExCode",
+                                "Industry",
+                                "EnglishName",
+                                "Address",
+                                "AddressPostalCode",
+                                "AnnualAddress",
+                                "AnnualAddressPostalCode",
+                                "Scope",
+                                "EntType",
+                                "OrgCodeList",
+                                "ImageUrl",
+                                "OriginalName",
+                                "ContactInfo",
+                                "IsSmall",
+                                "Scale",
+                                "QccIndustry",
+                                "IsOfficialEnglish"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "VerifyResult",
+                        "Data"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "Status",
+                    "Message",
+                    "OrderNumber",
+                    "Result"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {},
+    "responses": {},
+    "securitySchemes": {}
+  },
+  "servers": [],
+  "security": []
+}
