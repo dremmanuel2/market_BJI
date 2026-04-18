@@ -1543,9 +1543,9 @@
             }
           },
           {
-            "name": "photoId",
+            "name": "videoId",
             "in": "query",
-            "description": "视频的唯一数字照片ID",
+            "description": "视频的唯一数字ID",
             "required": true,
             "schema": {
               "type": "string"

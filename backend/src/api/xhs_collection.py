@@ -197,8 +197,8 @@ async def create_collection_task(
     # 创建任务记录
     result = await db.fetchrow(
         """
-        INSERT INTO "XHSCollectionTask" (id, keyword, sort, note_type, note_time, user_id, company_id, created_at, updated_at)
-        VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, now(), now())
+        INSERT INTO "CollectionTask" (id, keyword, sort, note_type, note_time, platform, user_id, company_id, created_at, updated_at)
+        VALUES (gen_random_uuid(), $1, $2, $3, $4, 'xhs', $5, $6, now(), now())
         RETURNING id, keyword, sort, note_type, note_time, status, progress,
                   total_notes, collected_notes, collected_comments, error_msg, created_at
         """,
@@ -250,7 +250,7 @@ async def list_collection_tasks(
     company_id = user_data.get("company_id")
 
     # 构建 WHERE 条件
-    where_clause = "WHERE user_id = $1 AND company_id = $2"
+    where_clause = "WHERE user_id = $1 AND company_id = $2 AND platform = 'xhs'"
     params = [user_id, company_id]
     param_idx = 3
 
@@ -260,7 +260,7 @@ async def list_collection_tasks(
         param_idx += 1
 
     # 获取总数
-    count_query = f'SELECT COUNT(*) as total FROM "XHSCollectionTask" {where_clause}'
+    count_query = f'SELECT COUNT(*) as total FROM "CollectionTask" {where_clause}'
     total = await db.fetchval(count_query, *params)
 
     # 计算分页
@@ -273,7 +273,7 @@ async def list_collection_tasks(
     query = f'''
         SELECT id, keyword, sort, note_type, note_time, status, progress,
                total_notes, collected_notes, collected_comments, error_msg, created_at
-        FROM "XHSCollectionTask"
+        FROM "CollectionTask"
         {where_clause}
         ORDER BY created_at DESC
         LIMIT ${param_idx} OFFSET ${param_idx + 1}
@@ -307,7 +307,7 @@ async def get_collection_task(
         """
         SELECT id, keyword, sort, note_type, note_time, status, progress,
                total_notes, error_msg, created_at
-        FROM "XHSCollectionTask"
+        FROM "CollectionTask"
         WHERE id = $1 AND user_id = $2 AND company_id = $3
         """,
         task_id,
@@ -352,7 +352,7 @@ async def get_collection_task_status(
     result = await db.fetchrow(
         """
         SELECT id, status, progress, total_notes, collected_notes, collected_comments, error_msg
-        FROM "XHSCollectionTask"
+        FROM "CollectionTask"
         WHERE id = $1 AND user_id = $2 AND company_id = $3
         """,
         task_id,
@@ -381,7 +381,7 @@ async def stop_collection(
     # 验证任务归属
     result = await db.fetchrow(
         """
-        SELECT id, status FROM "XHSCollectionTask"
+        SELECT id, status FROM "CollectionTask"
         WHERE id = $1 AND user_id = $2 AND company_id = $3
         """,
         task_id,
@@ -400,7 +400,7 @@ async def stop_collection(
 
     await db.execute(
         """
-        UPDATE "XHSCollectionTask"
+        UPDATE "CollectionTask"
         SET status = 'STOPPED', updated_at = NOW()
         WHERE id = $1
         """,
@@ -425,7 +425,7 @@ async def delete_collection_task(
     # 验证任务归属
     result = await db.fetchrow(
         """
-        SELECT id FROM "XHSCollectionTask"
+        SELECT id FROM "CollectionTask"
         WHERE id = $1 AND user_id = $2 AND company_id = $3
         """,
         task_id,
@@ -439,7 +439,7 @@ async def delete_collection_task(
     # 删除关联数据
     await db.execute('DELETE FROM "XHSComment" WHERE task_id = $1', task_id)
     await db.execute('DELETE FROM "XHSNote" WHERE task_id = $1', task_id)
-    await db.execute('DELETE FROM "XHSCollectionTask" WHERE id = $1', task_id)
+    await db.execute('DELETE FROM "CollectionTask" WHERE id = $1', task_id)
 
     return {"message": "任务已删除"}
 
@@ -473,7 +473,7 @@ async def get_collected_notes(
     # 验证任务归属
     task = await db.fetchrow(
         """
-        SELECT id FROM "XHSCollectionTask"
+        SELECT id FROM "CollectionTask"
         WHERE id = $1 AND user_id = $2 AND company_id = $3
         """,
         task_id,
@@ -548,7 +548,7 @@ async def get_collected_comments(
     # 验证任务归属
     task = await db.fetchrow(
         """
-        SELECT id FROM "XHSCollectionTask"
+        SELECT id FROM "CollectionTask"
         WHERE id = $1 AND user_id = $2 AND company_id = $3
         """,
         task_id,
@@ -619,7 +619,7 @@ async def get_collected_users(
     # 验证任务归属
     task = await db.fetchrow(
         """
-        SELECT id FROM "XHSCollectionTask"
+        SELECT id FROM "CollectionTask"
         WHERE id = $1 AND user_id = $2 AND company_id = $3
         """,
         task_id,
@@ -747,7 +747,7 @@ async def get_latest_task_with_results(
         """
         SELECT id, keyword, sort, note_type, note_time, status, progress,
                total_notes, collected_notes, collected_comments, error_msg, created_at
-        FROM "XHSCollectionTask"
+        FROM "CollectionTask"
         WHERE user_id = $1 AND company_id = $2
           AND (status = 'COMPLETED' OR collected_notes > 0)
         ORDER BY created_at DESC
@@ -808,7 +808,7 @@ async def get_collection_stats(
     # 1. 总任务数
     total_tasks = await db.fetchval(
         '''
-        SELECT COUNT(*) FROM "XHSCollectionTask"
+        SELECT COUNT(*) FROM "CollectionTask"
         WHERE user_id = $1 AND company_id = $2
         ''',
         user_id,
@@ -822,7 +822,7 @@ async def get_collection_stats(
         SELECT COUNT(DISTINCT u.userid)
         FROM "XHSUser" u
         INNER JOIN "XHSComment" c ON c.user_nickname = u.nickname AND c.user_red_id = u.red_id
-        INNER JOIN "XHSCollectionTask" t ON t.id = c.task_id
+        INNER JOIN "CollectionTask" t ON t.id = c.task_id
         WHERE t.user_id = $1 AND t.company_id = $2
         ''',
         user_id,
@@ -834,7 +834,7 @@ async def get_collection_stats(
         '''
         SELECT COUNT(*)
         FROM "XHSComment" c
-        INNER JOIN "XHSCollectionTask" t ON t.id = c.task_id
+        INNER JOIN "CollectionTask" t ON t.id = c.task_id
         WHERE t.user_id = $1 AND t.company_id = $2
           AND c.collected_at >= CURRENT_DATE
         ''',
@@ -845,7 +845,7 @@ async def get_collection_stats(
     # 4. 待处理任务数（RUNNING + PENDING）
     pending_count = await db.fetchval(
         '''
-        SELECT COUNT(*) FROM "XHSCollectionTask"
+        SELECT COUNT(*) FROM "CollectionTask"
         WHERE user_id = $1 AND company_id = $2
           AND status IN ('RUNNING', 'PENDING')
         ''',
@@ -858,7 +858,7 @@ async def get_collection_stats(
     # 昨日任务数
     yesterday_tasks = await db.fetchval(
         '''
-        SELECT COUNT(*) FROM "XHSCollectionTask"
+        SELECT COUNT(*) FROM "CollectionTask"
         WHERE user_id = $1 AND company_id = $2
           AND created_at >= CURRENT_DATE - INTERVAL '1 day'
           AND created_at < CURRENT_DATE
@@ -874,7 +874,7 @@ async def get_collection_stats(
         SELECT COUNT(DISTINCT u.userid)
         FROM "XHSUser" u
         INNER JOIN "XHSComment" c ON c.user_nickname = u.nickname AND c.user_red_id = u.red_id
-        INNER JOIN "XHSCollectionTask" t ON t.id = c.task_id
+        INNER JOIN "CollectionTask" t ON t.id = c.task_id
         WHERE t.user_id = $1 AND t.company_id = $2
           AND u.collected_at >= CURRENT_DATE - INTERVAL '1 day'
           AND u.collected_at < CURRENT_DATE
@@ -889,7 +889,7 @@ async def get_collection_stats(
         '''
         SELECT COUNT(*)
         FROM "XHSComment" c
-        INNER JOIN "XHSCollectionTask" t ON t.id = c.task_id
+        INNER JOIN "CollectionTask" t ON t.id = c.task_id
         WHERE t.user_id = $1 AND t.company_id = $2
           AND c.collected_at >= CURRENT_DATE - INTERVAL '1 day'
           AND c.collected_at < CURRENT_DATE
@@ -902,7 +902,7 @@ async def get_collection_stats(
     # 昨日待处理（当时 RUNNING/PENDING 的任务，今天可能已变化，故用昨日新建的 RUNNING/PENDING 任务估算）
     yesterday_pending = await db.fetchval(
         '''
-        SELECT COUNT(*) FROM "XHSCollectionTask"
+        SELECT COUNT(*) FROM "CollectionTask"
         WHERE user_id = $1 AND company_id = $2
           AND status IN ('RUNNING', 'PENDING')
           AND created_at >= CURRENT_DATE - INTERVAL '1 day'
@@ -944,7 +944,7 @@ async def get_collection_data(
         """
         SELECT id, keyword, status, progress, total_notes,
                collected_notes, collected_comments, error_msg, created_at
-        FROM "XHSCollectionTask"
+        FROM "CollectionTask"
         WHERE id = $1 AND user_id = $2 AND company_id = $3
         """,
         task_id,
@@ -1085,7 +1085,7 @@ async def filter_collection_results(
     # 验证任务归属
     task = await db.fetchrow(
         """
-        SELECT id FROM "XHSCollectionTask"
+        SELECT id FROM "CollectionTask"
         WHERE id = $1 AND user_id = $2 AND company_id = $3
         """,
         task_id,
@@ -1353,7 +1353,7 @@ async def export_collection_results(
     # 验证任务归属
     task = await db.fetchrow(
         """
-        SELECT id, keyword FROM "XHSCollectionTask"
+        SELECT id, keyword FROM "CollectionTask"
         WHERE id = $1 AND user_id = $2 AND company_id = $3
         """,
         task_id,

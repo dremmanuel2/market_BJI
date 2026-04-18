@@ -24,7 +24,7 @@ import {
   Star,
   Share2
 } from 'lucide-react'
-import { xhsCollection, tokenStorage, XHSCollectionTask, XHSCollectionTaskStatus } from '@/lib/api'
+import { xhsCollection, collection, tokenStorage, CollectionTask, CollectionTaskStatus } from '@/lib/api'
 import Sidebar from '@/components/content-planner/Sidebar'
 
 const fadeInUp = {
@@ -72,9 +72,10 @@ const TIME_OPTIONS = [
 
 export default function XHSCollectionPage() {
   const [token, setToken] = useState<string | null>(null)
-  const [tasks, setTasks] = useState<XHSCollectionTask[]>([])
+  const [tasks, setTasks] = useState<CollectionTask[]>([])
   const [loading, setLoading] = useState(true)
   const [pollingTasks, setPollingTasks] = useState<Set<string>>(new Set())
+  const [platform, setPlatform] = useState<'xhs' | 'ks'>('xhs')
 
   // 新建任务表单
   const [showCreateForm, setShowCreateForm] = useState(false)
@@ -85,7 +86,7 @@ export default function XHSCollectionPage() {
   const [creating, setCreating] = useState(false)
 
   // 查看数据
-  const [selectedTask, setSelectedTask] = useState<XHSCollectionTask | null>(null)
+  const [selectedTask, setSelectedTask] = useState<CollectionTask | null>(null)
   const [taskData, setTaskData] = useState<any>(null)
   const [loadingData, setLoadingData] = useState(false)
 
@@ -99,14 +100,14 @@ export default function XHSCollectionPage() {
   const loadTasks = useCallback(async () => {
     if (!token) return
     try {
-      const data = await xhsCollection.listTasks(token)
+      const data = await collection.listTasks(token, 1, 10, platform)
       setTasks(data)
     } catch (error) {
       console.error('加载任务失败:', error)
     } finally {
       setLoading(false)
     }
-  }, [token])
+  }, [token, platform])
 
   useEffect(() => {
     if (token) {
@@ -124,7 +125,7 @@ export default function XHSCollectionPage() {
     const pollStatus = async () => {
       for (const task of runningTasks) {
         try {
-          const status = await xhsCollection.getTaskStatus(token, task.id)
+          const status = await collection.getTaskStatus(token, task.id, platform)
           setTasks(prev => prev.map(t =>
             t.id === task.id
               ? { ...t, ...status }
@@ -157,11 +158,12 @@ export default function XHSCollectionPage() {
 
     setCreating(true)
     try {
-      const task = await xhsCollection.createTask(token, {
+      const task = await collection.createTask(token, {
         keyword: keyword.trim(),
         sort,
         note_type: noteType,
         note_time: noteTime || undefined,
+        platform,
       })
       setTasks(prev => [task, ...prev])
       setShowCreateForm(false)
@@ -179,7 +181,7 @@ export default function XHSCollectionPage() {
   const handleStopTask = async (taskId: string) => {
     if (!token) return
     try {
-      await xhsCollection.stopTask(token, taskId)
+      await collection.stopTask(token, taskId, platform)
       await loadTasks()
     } catch (error) {
       console.error('停止任务失败:', error)
@@ -192,7 +194,7 @@ export default function XHSCollectionPage() {
     if (!confirm('确定要删除该任务及其所有采集数据吗？')) return
 
     try {
-      await xhsCollection.deleteTask(token, taskId)
+      await collection.deleteTask(token, taskId, platform)
       setTasks(prev => prev.filter(t => t.id !== taskId))
       if (selectedTask?.id === taskId) {
         setSelectedTask(null)
@@ -204,13 +206,13 @@ export default function XHSCollectionPage() {
   }
 
   // 查看任务数据
-  const handleViewData = async (task: XHSCollectionTask) => {
+  const handleViewData = async (task: CollectionTask) => {
     if (!token) return
 
     setSelectedTask(task)
     setLoadingData(true)
     try {
-      const data = await xhsCollection.getData(token, task.id)
+      const data = await collection.getData(token, task.id, platform)
       setTaskData(data)
     } catch (error) {
       console.error('加载数据失败:', error)

@@ -18,7 +18,7 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, FunnelChart, Funnel,
   LabelList
 } from 'recharts'
-import { xhsCollection, xhsCollectionResults, tokenStorage, XHSCollectionTask, XHSCollectionStats, XHSCollectedUser, CollectionResultItem } from '@/lib/api'
+import { xhsCollection, collectionResults, collection, tokenStorage, CollectionTask, UnifiedCollectionStats, XHSCollectedUser, CollectionResultItem } from '@/lib/api'
 
 // ============= Types =============
 type AcquisitionTab = 'short-video' | 'live' | 'overview'
@@ -226,7 +226,7 @@ function ShortVideoAcquisition() {
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['抖音', '快手', '小红书', '视频号'])
   const [collecting, setCollecting] = useState(false)
   const [collectError, setCollectError] = useState<string | null>(null)
-  const [collectionTasks, setCollectionTasks] = useState<XHSCollectionTask[]>([])
+  const [collectionTasks, setCollectionTasks] = useState<CollectionTask[]>([])
   const [taskPage, setTaskPage] = useState(1)
   const [taskTotalPages, setTaskTotalPages] = useState(1)
   const [taskTotal, setTaskTotal] = useState(0)
@@ -234,7 +234,7 @@ function ShortVideoAcquisition() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [highlightTaskCard, setHighlightTaskCard] = useState(false)
   const [showNewTaskHint, setShowNewTaskHint] = useState(false)
-  const [stats, setStats] = useState<XHSCollectionStats | null>(null)
+  const [stats, setStats] = useState<UnifiedCollectionStats | null>(null)
 
   // 当前选中的任务ID
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
@@ -269,31 +269,48 @@ function ShortVideoAcquisition() {
     setLoadingTasks(true)
     try {
       console.log('[loadTasks] Calling API...')
-      const data = await xhsCollection.listTasks(token, page, 4)
-      console.log('[loadTasks] API returned:', data.items.length, 'items')
-      setCollectionTasks(data.items)
-      setTaskPage(data.page)
-      setTaskTotalPages(data.total_pages)
-      setTaskTotal(data.total)
+      // 获取选中的采集平台（小红书或快手）
+      const platforms = selectedPlatforms.filter(p => p === '小红书' || p === '快手')
+
+      // 并行加载所有选中平台的任务
+      const results = await Promise.all(
+        platforms.map(async (p) => {
+          const platform: 'xhs' | 'ks' = p === '快手' ? 'ks' : 'xhs'
+          return collection.listTasks(token, page, 10, platform)
+        })
+      )
+
+      // 合并所有平台的任务并按创建时间排序
+      const allTasks = results
+        .flatMap(data => data.items)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+
+      console.log('[loadTasks] API returned:', allTasks.length, 'items')
+      setCollectionTasks(allTasks)
+      setTaskPage(page)
+      setTaskTotalPages(1) // 简化处理
+      setTaskTotal(allTasks.length)
 
       // 如果当前没有选中任务且有任务数据，选中第一个任务
-      if (!selectedTaskId && data.items.length > 0) {
-        setSelectedTaskId(data.items[0].id)
+      if (!selectedTaskId && allTasks.length > 0) {
+        setSelectedTaskId(allTasks[0].id)
       }
     } catch (error) {
       console.error('[loadTasks] API Error:', error)
     } finally {
       setLoadingTasks(false)
     }
-  }, [selectedTaskId])
+  }, [selectedTaskId, selectedPlatforms])
 
   // 加载指定任务的采集结果用户列表
   const loadUsersForTask = useCallback(async (taskId: string, page: number = 1) => {
     const token = tokenStorage.get()
     if (!token) return
+    const task = collectionTasks.find(t => t.id === taskId)
+    if (!task) return
     setLoadingUsers(true)
     try {
-      const data = await xhsCollection.getUsers(token, taskId, page, 20)
+      const data = await collection.getUsers(token, taskId, task.platform as 'xhs' | 'ks', page, 20)
       setCollectedUsers(data.items)
       setUsersTotal(data.total)
       setUsersPage(data.page)
@@ -303,7 +320,7 @@ function ShortVideoAcquisition() {
     } finally {
       setLoadingUsers(false)
     }
-  }, [])
+  }, [collectionTasks])
 
   // 初始化加载任务列表
   useEffect(() => {
@@ -313,7 +330,7 @@ function ShortVideoAcquisition() {
     loadTasks(1)
     // 加载顶部统计卡片数据
     if (token) {
-      xhsCollection.getStats(token).then(setStats).catch(console.error)
+      collection.getStats(token).then(setStats).catch(console.error)
     }
   }, [loadTasks])
 
@@ -339,7 +356,7 @@ function ShortVideoAcquisition() {
       await Promise.all(
         pollingTasks.map(async (task) => {
           try {
-            const detail = await xhsCollection.getTask(token, task.id)
+            const detail = await collection.getTask(token, task.id, task.platform as 'xhs' | 'ks')
             setCollectionTasks(prev =>
               prev.map(t => t.id === task.id ? detail : t)
             )
@@ -367,7 +384,7 @@ function ShortVideoAcquisition() {
     const interval = setInterval(async () => {
       console.log('[pollUsers] Refreshing users for task:', selectedTaskId)
       try {
-        const data = await xhsCollection.getUsers(token, selectedTaskId, 1, 20)
+        const data = await collection.getUsers(token, selectedTaskId, selectedTask.platform as 'xhs' | 'ks', 1, 20)
         setCollectedUsers(data.items)
         setUsersTotal(data.total)
         setUsersPage(data.page)
@@ -384,14 +401,26 @@ function ShortVideoAcquisition() {
   const handleStopTask = async (taskId: string) => {
     const token = tokenStorage.get()
     if (!token) return
+    const task = collectionTasks.find(t => t.id === taskId)
+    if (!task) return
     setActionLoading(taskId)
     try {
-      await xhsCollection.stopTask(token, taskId)
+      await collection.stopTask(token, taskId, task.platform as 'xhs' | 'ks')
       setCollectionTasks(prev =>
         prev.map(t => t.id === taskId ? { ...t, status: 'STOPPED' } : t)
       )
-    } catch (err) {
+    } catch (err: any) {
       console.error('[stopTask] Error:', err)
+      // 如果任务已结束，同步更新 UI 状态
+      if (err?.status === 400) {
+        // 重新查询最新状态
+        try {
+          const latest = await collection.getTask(token, taskId, task.platform as 'xhs' | 'ks')
+          setCollectionTasks(prev =>
+            prev.map(t => t.id === taskId ? latest : t)
+          )
+        } catch {}
+      }
     } finally {
       setActionLoading(null)
     }
@@ -401,9 +430,11 @@ function ShortVideoAcquisition() {
   const handleDeleteTask = async (taskId: string) => {
     const token = tokenStorage.get()
     if (!token) return
+    const task = collectionTasks.find(t => t.id === taskId)
+    if (!task) return
     setActionLoading(taskId)
     try {
-      await xhsCollection.deleteTask(token, taskId)
+      await collection.deleteTask(token, taskId, task.platform as 'xhs' | 'ks')
       setCollectionTasks(prev => prev.filter(t => t.id !== taskId))
       // 如果删除的是当前选中的任务，选中第一个任务
       if (selectedTaskId === taskId) {
@@ -468,20 +499,36 @@ function ShortVideoAcquisition() {
       return
     }
 
+    // 获取选中的采集平台（小红书或快手）
+    const platforms = selectedPlatforms.filter(p => p === '小红书' || p === '快手')
+    if (platforms.length === 0) {
+      setCollectError('请选择小红书或快手平台')
+      return
+    }
+
     setCollecting(true)
     setCollectError(null)
     setShowNewTaskHint(false)
     setHighlightTaskCard(false)
     try {
-      const newTask = await xhsCollection.createTask(token, {
-        keyword: keyword.trim(),
-        sort: 'general',
-        note_type: '_0',
-      })
+      // 如果选择多个平台，为每个平台创建任务
+      const newTasks = await Promise.all(
+        platforms.map(async (p) => {
+          const platform: 'xhs' | 'ks' = p === '快手' ? 'ks' : 'xhs'
+          return collection.createTask(token, {
+            keyword: keyword.trim(),
+            sort: 'general',
+            note_type: '_0',
+            platform,
+          })
+        })
+      )
       // 添加新任务到任务列表顶部
-      setCollectionTasks(prev => [newTask, ...prev])
-      // 选中新创建的任务
-      setSelectedTaskId(newTask.id)
+      setCollectionTasks(prev => [...newTasks, ...prev])
+      // 选中新创建的第一个任务
+      if (newTasks.length > 0) {
+        setSelectedTaskId(newTasks[0].id)
+      }
       setKeyword('')
     } catch (err: any) {
       console.error('创建采集任务失败:', err)
@@ -498,10 +545,13 @@ function ShortVideoAcquisition() {
     const token = tokenStorage.get()
     if (!token) return
 
+    const selectedTask = collectionTasks.find(t => t.id === selectedTaskId)
+    if (!selectedTask) return
+
     setLoadingFilter(true)
     setIsFiltered(true)
     try {
-      const data = await xhsCollectionResults.filter(token, selectedTaskId, {
+      const data = await collectionResults.filter(token, selectedTaskId, selectedTask.platform as 'xhs' | 'ks', {
         keyword: filterKeyword || undefined,
         filterType: filterType,
         startDate: filterStartDate || undefined,
@@ -541,9 +591,12 @@ function ShortVideoAcquisition() {
     const token = tokenStorage.get()
     if (!token) return
 
+    const selectedTask = collectionTasks.find(t => t.id === selectedTaskId)
+    if (!selectedTask) return
+
     setLoadingFilter(true)
     try {
-      const data = await xhsCollectionResults.filter(token, selectedTaskId, {
+      const data = await collectionResults.filter(token, selectedTaskId, selectedTask.platform as 'xhs' | 'ks', {
         keyword: filterKeyword || undefined,
         filterType: filterType,
         startDate: filterStartDate || undefined,
@@ -568,8 +621,11 @@ function ShortVideoAcquisition() {
     const token = tokenStorage.get()
     if (!token) return
 
+    const selectedTask = collectionTasks.find(t => t.id === selectedTaskId)
+    if (!selectedTask) return
+
     try {
-      await xhsCollectionResults.export(token, selectedTaskId, {
+      await collectionResults.export(token, selectedTaskId, selectedTask.platform as 'xhs' | 'ks', {
         keyword: filterKeyword || undefined,
         filterType: filterType,
         startDate: filterStartDate || undefined,
@@ -1444,7 +1500,7 @@ function ShortVideoAcquisition() {
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
-                        <PlatformBadge platform="小红书" />
+                        <PlatformBadge platform={task.platform === 'ks' ? '快手' : task.platform === 'xhs' ? '小红书' : task.platform} />
                         <span className="text-sm font-medium text-gray-900">{task.keyword}</span>
                         <span className={`px-2 py-0.5 rounded-full text-xs whitespace-nowrap ${
                           task.status === 'RUNNING' || task.status === 'PENDING' ? 'bg-blue-100 text-blue-600 animate-pulse' :

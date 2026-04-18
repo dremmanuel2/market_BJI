@@ -194,7 +194,7 @@ class XHSCollectionProcessor:
 
     async def check_task_status_from_db(self) -> Optional[str]:
         """从数据库检查任务当前状态，返回 status 字段或 None"""
-        query = 'SELECT status FROM "XHSCollectionTask" WHERE id = $1'
+        query = 'SELECT status FROM "CollectionTask" WHERE id = $1'
         async with self.db_pool.acquire() as conn:
             row = await conn.fetchrow(query, self.task_id)
         return row["status"] if row else None
@@ -262,7 +262,7 @@ class XHSCollectionProcessor:
             param_idx += 1
 
         query = f'''
-            UPDATE "XHSCollectionTask"
+            UPDATE "CollectionTask"
             SET {', '.join(updates)}
             WHERE id = $1
         '''
@@ -628,6 +628,7 @@ class XHSCollectionProcessor:
                         if sub_result is None:
                             return None
                         collected_comments_count = sub_result
+
                     break # 测试只采集第一页
 
                 has_more = data.get("has_more", False)
@@ -718,121 +719,6 @@ class XHSCollectionProcessor:
                     note_type=note_type,
                     note_time=note_time,
                 )
-                # result = {
-                #     "code": 0,
-                #     "data": {
-                #         "items": [
-                #             {
-                #                 "model_type": "note",
-                #                 "note": {
-                #                     "extract_text_enabled": 0,
-                #                     "nice_count": 0,
-                #                     "update_time": 1772963261000,
-                #                     "xsec_token": "YBtw6gvZIq7-ULy_Lt2R72ZheGwXy_ackAgZ_tUQf29go=",
-                #                     "interaction_area": {
-                #                         "text": "15",
-                #                         "type": 1,
-                #                         "status": False
-                #                     },
-                #                     "result_from": "",
-                #                     "type": "normal",
-                #                     "last_update_time": 0,
-                #                     "geo_info": {
-                #                         "distance": ""
-                #                     },
-                #                     "niced": False,
-                #                     "liked_count": 15,
-                #                     "corner_tag_info": [
-                #                         {
-                #                             "location": -1,
-                #                             "type": "ubt_sig_token",
-                #                             "icon": "",
-                #                             "text": "RAEKW4jTGbEtq0o0SM0BLG9Bqwn5t0uW/U5en9Ay3eOLTeRj09CE7PPMHORYNYaqNzAHnF908P1/UXS1oKWOz0EDuSfTJgash8",
-                #                             "text_en": "",
-                #                             "style": 0
-                #                         }
-                #                     ],
-                #                     "collected": False,
-                #                     "collected_count": 9,
-                #                     "timestamp": 1772861202,
-                #                     "user": {
-                #                         "followed": False,
-                #                         "red_official_verify_type": 0,
-                #                         "track_duration": 0,
-                #                         "show_red_official_verify_icon": False,
-                #                         "red_official_verified": False,
-                #                         "userid": "6276a4d10000000021026c1f",
-                #                         "red_id": "1527435277",
-                #                         "nickname": "郑州卖海信电视容声冰箱团购处",
-                #                         "images": "https://sns-avatar-qc.xhscdn.com/avatar/1040g2jo31gf10nru3s0g5ojmkj8ocr0v47fj5ro?imageView2/2/w/80/f..."
-                #                     },
-                #                     "has_music": False,
-                #                     "desc": "#海信洗衣机 这是海信全家筒·棉花糖U7S，一款全球首创的6合1热泵洗护站，主打「衣鞋同净、分区健康洗护」。 核心亮点",
-                #                     "tag_info": {
-                #                         "title": "",
-                #                         "type": ""
-                #                     },
-                #                     "cover_image_index": 0,
-                #                     "advanced_widgets_groups": {
-                #                         "groups": [
-                #                             {
-                #                                 "mode": 1,
-                #                                 "fetch_types": [
-                #                                     "guos_test"
-                #                                 ]
-                #                             }
-                #                         ]
-                #                     },
-                #                     "id": "69abb712000000001600a32a",
-                #                     "images_list": [
-                #                         {
-                #                             "need_load_original_image": False,
-                #                             "fileid": "notes_uhdr/1040g3qg31tdcat495m005ojmkj8ocr0v9fjbf2g",
-                #                             "height": 5712,
-                #                             "width": 4284,
-                #                             "url": "https://sns-na-i8-a.xhscdn.com/notes_uhdr/1040g3qg31tdcat495m005ojmkj8ocr0v9fjbf2g?imageView2/2/w/60...",
-                #                             "url_size_large": "https://sns-na-i8-a.xhscdn.com/notes_uhdr/1040g3qg31tdcat495m005ojmkj8ocr0v9fjbf2g?imageView2/2/w/14...",
-                #                             "original": "",
-                #                             "trace_id": "notes_uhdr/1040g3qg31tdcat495m005ojmkj8ocr0v9fjbf2g"
-                #                         }
-                #                     ],
-                #                     "debug_info_str": "",
-                #                     "widgets_context": "{\"flags\":{},\"author_id\":\"6276a4d10000000021026c1f\",\"author_name\":\"郑州卖海信电视容声冰箱团购处\"}",
-                #                     "liked": False,
-                #                     "shared_count": 14,
-                #                     "comments_count": 25,
-                #                     "note_attributes": []
-                #                 }
-                #             }
-                #         ],
-                #         "query_type": 0,
-                #         "query_intent": {
-                #             "goodsIntent": 3,
-                #             "search_ask_intent": True,
-                #             "low_supply_intent": False
-                #         },
-                #         "service_status": "{\"filter\":\"not_required\",\"note\":\"success\",\"onebox\":\"not_required\",\"cost\":{\"all\":700,\"zone\":\"rcsh1\"}}",
-                #         "strategy_info": {
-                #             "query_can_guide_to_feed": True,
-                #             "query_average_impression_count": 19
-                #         },
-                #         "dqa_authorized_user_by_shared": False,
-                #         "show_single_col": False,
-                #         "search_request_id": "ff0597830871a638",
-                #         "ai_mode_enable": False,
-                #         "cur_cut_number": 0,
-                #         "query_debug_info": {
-                #             "is_forbidden": False
-                #         },
-                #         "is_broad_query": True,
-                #         "search_pull_down_opt_exp": 1,
-                #         "request_dqa_instant": True,
-                #         "search_dqa_new_page_exp": 1,
-                #         "dqa_instant_sid": "mGb86N4g1J",
-                #         "can_cut": False,
-                #         "request_dqa": 0
-                #     }   # 测试跳过笔记搜素接口
-                # }
                 print(f"---搜索结果: {result}")  # 调试输出
 
                 if result.get("code") != 0:

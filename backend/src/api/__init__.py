@@ -12,6 +12,7 @@ from .sales import router as sales_router
 from .knowledge_base import router as knowledge_base_router
 from .infrastructure import router as infrastructure_router
 from .xhs_collection import router as xhs_collection_router
+from .collection import router as collection_router
 from .gaode_collection import router as gaode_collection_router
 
 api_router = APIRouter()
@@ -27,4 +28,5 @@ api_router.include_router(sales_router)
 api_router.include_router(knowledge_base_router)
 api_router.include_router(infrastructure_router)
 api_router.include_router(xhs_collection_router)
+api_router.include_router(collection_router)
 api_router.include_router(gaode_collection_router)
