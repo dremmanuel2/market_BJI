@@ -193,11 +193,11 @@ class XHSCollectionProcessor:
         self._status_check_interval: float = 180  # 3分钟检查一次
 
     async def check_task_status_from_db(self) -> Optional[str]:
-        """从数据库检查任务当前状态，返回 status 字段或 None"""
-        query = 'SELECT status FROM "CollectionTask" WHERE id = $1'
+        """从数据库检查任务当前状态，返回 xhs_status 字段或 None"""
+        query = 'SELECT xhs_status FROM "CollectionTask" WHERE id = $1'
         async with self.db_pool.acquire() as conn:
             row = await conn.fetchrow(query, self.task_id)
-        return row["status"] if row else None
+        return row["xhs_status"] if row else None
 
     def _should_stop(self, current_status: str) -> bool:
         """根据数据库中的任务状态判断是否应该停止采集"""
@@ -231,13 +231,13 @@ class XHSCollectionProcessor:
         collected_comments: int = None,
         error_msg: str = None,
     ):
-        """更新任务状态"""
-        updates = ["status = $2", "updated_at = NOW()"]
+        """更新任务状态（小红书平台）"""
+        updates = ["xhs_status = $2", "updated_at = NOW()"]
         params = [self.task_id, status]
         param_idx = 3
 
         if progress is not None:
-            updates.append(f"progress = ${param_idx}")
+            updates.append(f"xhs_progress = ${param_idx}")
             params.append(progress)
             param_idx += 1
 
@@ -839,28 +839,31 @@ async def run_collection_task(
     sort: str = "general",
     note_type: str = "_0",
     note_time: str = None,
+    platform: str = "xhs",
 ):
     """运行采集任务的入口函数"""
     global _task_running
+    running_key = f"{task_id}_{platform}"
 
-    logger.info(f"[Task {task_id}] run_collection_task 被调用: keyword={keyword}, sort={sort}, note_type={note_type}")
+    logger.info(f"[Task {task_id}] run_collection_task 被调用: keyword={keyword}, sort={sort}, note_type={note_type}, platform={platform}")
 
-    if _task_running.get(task_id):
-        logger.warning(f"[Task {task_id}] 任务已在运行中，忽略本次请求")
+    if _task_running.get(running_key):
+        logger.warning(f"[Task {task_id}] 平台 {platform} 任务已在运行中，忽略本次请求")
         return
 
-    _task_running[task_id] = True
+    _task_running[running_key] = True
 
     try:
         processor = XHSCollectionProcessor(db_pool, task_id)
         await processor.run(keyword, sort, note_type, note_time)
     finally:
-        _task_running[task_id] = False
-        logger.info(f"[Task {task_id}] 任务执行完毕，_task_running 已重置")
+        _task_running[running_key] = False
+        logger.info(f"[Task {task_id}] 平台 {platform} 任务执行完毕，_task_running 已重置")
 
 
-def stop_collection_task(task_id: str):
+def stop_collection_task(task_id: str, platform: str = "xhs"):
     """停止采集任务"""
     global _task_running
-    logger.info(f"[Task {task_id}] stop_collection_task 被调用")
-    _task_running[task_id] = False
+    running_key = f"{task_id}_{platform}"
+    logger.info(f"[Task {task_id}] stop_collection_task 被调用，platform={platform}")
+    _task_running[running_key] = False

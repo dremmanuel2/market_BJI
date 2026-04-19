@@ -18,7 +18,7 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, FunnelChart, Funnel,
   LabelList
 } from 'recharts'
-import { xhsCollection, collectionResults, collection, tokenStorage, CollectionTask, UnifiedCollectionStats, XHSCollectedUser, CollectionResultItem } from '@/lib/api'
+import { xhsCollection, collectionResults, collection, tokenStorage, CollectionTask, XHSCollectedUser, CollectionResultItem } from '@/lib/api'
 
 // ============= Types =============
 type AcquisitionTab = 'short-video' | 'live' | 'overview'
@@ -129,6 +129,23 @@ function PlatformBadge({ platform }: { platform: string }) {
   )
 }
 
+// Status Badge Component - per platform
+function StatusBadge({ status }: { status: string }) {
+  const config: Record<string, { bg: string, text: string, label: string }> = {
+    'RUNNING': { bg: 'bg-blue-100', text: 'text-blue-600', label: '采集中' },
+    'PENDING': { bg: 'bg-yellow-100', text: 'text-yellow-600', label: '等待中' },
+    'COMPLETED': { bg: 'bg-emerald-100', text: 'text-emerald-600', label: '已完成' },
+    'FAILED': { bg: 'bg-red-100', text: 'text-red-600', label: '失败' },
+    'STOPPED': { bg: 'bg-orange-100', text: 'text-orange-600', label: '已暂停' },
+  }
+  const { bg, text, label } = config[status] || { bg: 'bg-gray-100', text: 'text-gray-600', label: status }
+  return (
+    <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${bg} ${text}`}>
+      {label}
+    </span>
+  )
+}
+
 // Detail item for detail modal
 function DetailItem({ label, value, isLink }: { label: string; value?: string | number | null; isLink?: boolean }) {
   if (value === null || value === undefined || value === '') {
@@ -234,7 +251,6 @@ function ShortVideoAcquisition() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [highlightTaskCard, setHighlightTaskCard] = useState(false)
   const [showNewTaskHint, setShowNewTaskHint] = useState(false)
-  const [stats, setStats] = useState<UnifiedCollectionStats | null>(null)
 
   // 当前选中的任务ID
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
@@ -244,6 +260,10 @@ function ShortVideoAcquisition() {
   const [usersPage, setUsersPage] = useState(1)
   const [usersTotalPages, setUsersTotalPages] = useState(1)
   const [loadingUsers, setLoadingUsers] = useState(false)
+
+  // Hover tooltip for note content
+  const [hoveredNote, setHoveredNote] = useState<{title: string, content: string} | null>(null)
+  const [hoverPosition, setHoverPosition] = useState({ x: 0, y: 0 })
 
   // 筛选状态
   const [showFilterModal, setShowFilterModal] = useState(false)
@@ -269,27 +289,18 @@ function ShortVideoAcquisition() {
     setLoadingTasks(true)
     try {
       console.log('[loadTasks] Calling API...')
-      // 获取选中的采集平台（小红书或快手）
-      const platforms = selectedPlatforms.filter(p => p === '小红书' || p === '快手')
+      // 一次性加载所有任务（实时统计各平台笔记数和评论数）
+      const data = await collection.listTasks(token, page, 8)
 
-      // 并行加载所有选中平台的任务
-      const results = await Promise.all(
-        platforms.map(async (p) => {
-          const platform: 'xhs' | 'ks' = p === '快手' ? 'ks' : 'xhs'
-          return collection.listTasks(token, page, 10, platform)
-        })
+      const allTasks = (data.items as CollectionTask[]).sort(
+        (a: CollectionTask, b: CollectionTask) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       )
-
-      // 合并所有平台的任务并按创建时间排序
-      const allTasks = results
-        .flatMap(data => data.items)
-        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
 
       console.log('[loadTasks] API returned:', allTasks.length, 'items')
       setCollectionTasks(allTasks)
       setTaskPage(page)
-      setTaskTotalPages(1) // 简化处理
-      setTaskTotal(allTasks.length)
+      setTaskTotalPages(data.total_pages)
+      setTaskTotal(data.total)
 
       // 如果当前没有选中任务且有任务数据，选中第一个任务
       if (!selectedTaskId && allTasks.length > 0) {
@@ -300,7 +311,7 @@ function ShortVideoAcquisition() {
     } finally {
       setLoadingTasks(false)
     }
-  }, [selectedTaskId, selectedPlatforms])
+  }, [selectedTaskId])
 
   // 加载指定任务的采集结果用户列表
   const loadUsersForTask = useCallback(async (taskId: string, page: number = 1) => {
@@ -310,7 +321,9 @@ function ShortVideoAcquisition() {
     if (!task) return
     setLoadingUsers(true)
     try {
-      const data = await collection.getUsers(token, taskId, task.platform as 'xhs' | 'ks', page, 20)
+      // 多平台任务不传platform参数，查询所有平台结果
+      const platform = task.platforms.length === 1 ? task.platforms[0] as 'xhs' | 'ks' | 'dy' : undefined
+      const data = await collection.getUsers(token, taskId, platform, page, 10)
       setCollectedUsers(data.items)
       setUsersTotal(data.total)
       setUsersPage(data.page)
@@ -328,10 +341,6 @@ function ShortVideoAcquisition() {
     const token = tokenStorage.get()
     console.log('[ShortVideoAcquisition] Token:', token ? 'exists' : 'null')
     loadTasks(1)
-    // 加载顶部统计卡片数据
-    if (token) {
-      collection.getStats(token).then(setStats).catch(console.error)
-    }
   }, [loadTasks])
 
   // 当选中任务变化时，加载该任务的采集结果
@@ -356,7 +365,7 @@ function ShortVideoAcquisition() {
       await Promise.all(
         pollingTasks.map(async (task) => {
           try {
-            const detail = await collection.getTask(token, task.id, task.platform as 'xhs' | 'ks')
+            const detail = await collection.getTask(token, task.id, task.platforms[0] as 'xhs' | 'ks' | 'dy')
             setCollectionTasks(prev =>
               prev.map(t => t.id === task.id ? detail : t)
             )
@@ -370,11 +379,18 @@ function ShortVideoAcquisition() {
     return () => clearInterval(interval)
   }, [collectionTasks])
 
-  // 3秒轮询选中任务的采集结果（如果任务状态为采集中或等待中）
+  // 3秒轮询选中任务的采集结果（如果任一平台状态为采集中或等待中）
   useEffect(() => {
     if (!selectedTaskId) return
     const selectedTask = collectionTasks.find(t => t.id === selectedTaskId)
-    if (!selectedTask || (selectedTask.status !== 'RUNNING' && selectedTask.status !== 'PENDING')) {
+    if (!selectedTask) return
+    // 检查是否有任何平台在运行中
+    const isAnyRunning = selectedTask.platforms.some(p =>
+      (p === 'xhs' && (selectedTask.xhs_status === 'RUNNING' || selectedTask.xhs_status === 'PENDING')) ||
+      (p === 'ks' && (selectedTask.ks_status === 'RUNNING' || selectedTask.ks_status === 'PENDING')) ||
+      (p === 'dy' && (selectedTask.dy_status === 'RUNNING' || selectedTask.dy_status === 'PENDING'))
+    )
+    if (!isAnyRunning) {
       return
     }
 
@@ -384,7 +400,9 @@ function ShortVideoAcquisition() {
     const interval = setInterval(async () => {
       console.log('[pollUsers] Refreshing users for task:', selectedTaskId)
       try {
-        const data = await collection.getUsers(token, selectedTaskId, selectedTask.platform as 'xhs' | 'ks', 1, 20)
+        // 多平台任务不传platform参数，查询所有平台结果
+        const platform = selectedTask.platforms.length === 1 ? selectedTask.platforms[0] as 'xhs' | 'ks' : undefined
+        const data = await collection.getUsers(token, selectedTaskId, platform, 1, 10)
         setCollectedUsers(data.items)
         setUsersTotal(data.total)
         setUsersPage(data.page)
@@ -405,7 +423,7 @@ function ShortVideoAcquisition() {
     if (!task) return
     setActionLoading(taskId)
     try {
-      await collection.stopTask(token, taskId, task.platform as 'xhs' | 'ks')
+      await collection.stopTask(token, taskId, task.platforms[0] as 'xhs' | 'ks' | 'dy')
       setCollectionTasks(prev =>
         prev.map(t => t.id === taskId ? { ...t, status: 'STOPPED' } : t)
       )
@@ -415,7 +433,7 @@ function ShortVideoAcquisition() {
       if (err?.status === 400) {
         // 重新查询最新状态
         try {
-          const latest = await collection.getTask(token, taskId, task.platform as 'xhs' | 'ks')
+          const latest = await collection.getTask(token, taskId, task.platforms[0] as 'xhs' | 'ks' | 'dy')
           setCollectionTasks(prev =>
             prev.map(t => t.id === taskId ? latest : t)
           )
@@ -434,7 +452,7 @@ function ShortVideoAcquisition() {
     if (!task) return
     setActionLoading(taskId)
     try {
-      await collection.deleteTask(token, taskId, task.platform as 'xhs' | 'ks')
+      await collection.deleteTask(token, taskId, task.platforms[0] as 'xhs' | 'ks' | 'dy')
       setCollectionTasks(prev => prev.filter(t => t.id !== taskId))
       // 如果删除的是当前选中的任务，选中第一个任务
       if (selectedTaskId === taskId) {
@@ -499,10 +517,10 @@ function ShortVideoAcquisition() {
       return
     }
 
-    // 获取选中的采集平台（小红书或快手）
-    const platforms = selectedPlatforms.filter(p => p === '小红书' || p === '快手')
+    // 获取选中的采集平台（小红书、快手或抖音）
+    const platforms = selectedPlatforms.filter(p => p === '小红书' || p === '快手' || p === '抖音')
     if (platforms.length === 0) {
-      setCollectError('请选择小红书或快手平台')
+      setCollectError('请选择小红书、快手或抖音平台')
       return
     }
 
@@ -511,24 +529,19 @@ function ShortVideoAcquisition() {
     setShowNewTaskHint(false)
     setHighlightTaskCard(false)
     try {
-      // 如果选择多个平台，为每个平台创建任务
-      const newTasks = await Promise.all(
-        platforms.map(async (p) => {
-          const platform: 'xhs' | 'ks' = p === '快手' ? 'ks' : 'xhs'
-          return collection.createTask(token, {
-            keyword: keyword.trim(),
-            sort: 'general',
-            note_type: '_0',
-            platform,
-          })
-        })
-      )
+      // 将平台名称转换为代码
+      const platformCodes = platforms.map(p => p === '快手' ? 'ks' : p === '抖音' ? 'dy' : 'xhs')
+      // 创建单一任务，支持多平台
+      const newTask = await collection.createTask(token, {
+        keyword: keyword.trim(),
+        sort: 'general',
+        note_type: '_0',
+        platforms: platformCodes,
+      })
       // 添加新任务到任务列表顶部
-      setCollectionTasks(prev => [...newTasks, ...prev])
-      // 选中新创建的第一个任务
-      if (newTasks.length > 0) {
-        setSelectedTaskId(newTasks[0].id)
-      }
+      setCollectionTasks(prev => [newTask, ...prev])
+      // 选中新创建的任务
+      setSelectedTaskId(newTask.id)
       setKeyword('')
     } catch (err: any) {
       console.error('创建采集任务失败:', err)
@@ -551,13 +564,13 @@ function ShortVideoAcquisition() {
     setLoadingFilter(true)
     setIsFiltered(true)
     try {
-      const data = await collectionResults.filter(token, selectedTaskId, selectedTask.platform as 'xhs' | 'ks', {
+      const data = await collectionResults.filter(token, selectedTaskId, selectedTask.platforms[0] as 'xhs' | 'ks', {
         keyword: filterKeyword || undefined,
         filterType: filterType,
         startDate: filterStartDate || undefined,
         endDate: filterEndDate || undefined,
         page: 1,
-        pageSize: 20,
+        pageSize: 10,
       })
       setFilterResults(data.items)
       setFilterTotal(data.total)
@@ -596,13 +609,13 @@ function ShortVideoAcquisition() {
 
     setLoadingFilter(true)
     try {
-      const data = await collectionResults.filter(token, selectedTaskId, selectedTask.platform as 'xhs' | 'ks', {
+      const data = await collectionResults.filter(token, selectedTaskId, selectedTask.platforms[0] as 'xhs' | 'ks', {
         keyword: filterKeyword || undefined,
         filterType: filterType,
         startDate: filterStartDate || undefined,
         endDate: filterEndDate || undefined,
         page,
-        pageSize: 20,
+        pageSize: 10,
       })
       setFilterResults(data.items)
       setFilterPage(data.page)
@@ -625,7 +638,7 @@ function ShortVideoAcquisition() {
     if (!selectedTask) return
 
     try {
-      await collectionResults.export(token, selectedTaskId, selectedTask.platform as 'xhs' | 'ks', {
+      await collectionResults.export(token, selectedTaskId, selectedTask.platforms[0] as 'xhs' | 'ks', {
         keyword: filterKeyword || undefined,
         filterType: filterType,
         startDate: filterStartDate || undefined,
@@ -636,7 +649,22 @@ function ShortVideoAcquisition() {
     }
   }
 
-  // 格式化时间戳
+  // 格式化时间戳为 Y/M/D H:M:S 格式（东八区）
+  const formatDateTime = (timestamp: number | string | Date | undefined | null): string => {
+    if (!timestamp) return '-'
+    const date = new Date(timestamp)
+    // Add 8 hours to convert UTC to UTC+8 (China timezone)
+    const chinaTime = new Date(date.getTime() + 8 * 60 * 60 * 1000)
+    const y = chinaTime.getUTCFullYear()
+    const m = String(chinaTime.getUTCMonth() + 1).padStart(2, '0')
+    const d = String(chinaTime.getUTCDate()).padStart(2, '0')
+    const h = String(chinaTime.getUTCHours()).padStart(2, '0')
+    const min = String(chinaTime.getUTCMinutes()).padStart(2, '0')
+    const s = String(chinaTime.getUTCSeconds()).padStart(2, '0')
+    return `${y}/${m}/${d} ${h}:${min}:${s}`
+  }
+
+  // 格式化相对时间
   const formatTime = (timestamp: number | undefined | null): string => {
     if (!timestamp) return '-'
     const date = new Date(timestamp * 1000)
@@ -662,6 +690,14 @@ function ShortVideoAcquisition() {
     return name.charAt(0).toUpperCase()
   }
 
+  // 从 CollectionResultItem 获取头像URL
+  const getFilteredAvatar = (item: CollectionResultItem): string | undefined => {
+    if (item.type === 'comment') {
+      return item.comment_user_avatar
+    }
+    return item.note_user_avatar
+  }
+
   // 从 CollectionResultItem 获取显示名称
   const getFilteredDisplayName = (item: CollectionResultItem): string => {
     if (item.type === 'comment') {
@@ -679,6 +715,12 @@ function ShortVideoAcquisition() {
   // 从 CollectionResultItem 获取内容
   const getFilteredNoteContent = (item: CollectionResultItem): string => {
     if (item.type === 'note') {
+      if (item.platform === 'ks') {
+        // 快手平台显示 title + description
+        const title = item.note_title || ''
+        const desc = item.note_content || ''
+        return title && desc ? `${title}\n${desc}` : title || desc || '-'
+      }
       return item.note_content || '-'
     }
     return item.note_title || '-'
@@ -700,12 +742,14 @@ function ShortVideoAcquisition() {
     return item.parent_comment_content || ''
   }
 
-  // 从 CollectionResultItem 获取时间
+  // 从 CollectionResultItem 获取时间（统一显示评论时间）
   const getFilteredTime = (item: CollectionResultItem): string => {
+    // 笔记类型没有评论时间，显示-
     if (item.type === 'note') {
-      return item.note_timestamp ? formatTime(item.note_timestamp) : '-'
+      return '-'
     }
-    return item.comment_time ? formatTime(item.comment_time) : '-'
+    // 评论显示评论时间（后端已转换为 Y/M/D H:M:S 格式的字符串）
+    return item.comment_time || '-'
   }
 
   // 从 CollectionResultItem 获取链接
@@ -713,19 +757,245 @@ function ShortVideoAcquisition() {
     return item.note_link || '#'
   }
 
+  // 获取截断的标题（前10个字）
+  const getTruncatedTitle = (title: string | null | undefined): string => {
+    if (!title) return ''
+    return title.length > 10 ? title.substring(0, 10) + '...' : title
+  }
+
+  // 获取完整的标题和内容用于tooltip
+  const getFullNoteInfo = (item: CollectionResultItem): { title: string, content: string } => {
+    if (item.type === 'note') {
+      if (item.platform === 'ks') {
+        return {
+          title: item.note_title || '',
+          content: item.note_content || ''
+        }
+      }
+      return {
+        title: item.note_title || '',
+        content: item.note_content || ''
+      }
+    }
+    return {
+      title: item.note_title || '-',
+      content: item.note_content || '-'
+    }
+  }
+
+  // 处理鼠标进入显示tooltip
+  const handleNoteMouseEnter = (e: React.MouseEvent, title: string, content: string) => {
+    setHoveredNote({ title, content })
+    setHoverPosition({ x: e.clientX, y: e.clientY })
+  }
+
+  const handleNoteMouseLeave = () => {
+    setHoveredNote(null)
+  }
+
+  const handleNoteMouseMove = (e: React.MouseEvent) => {
+    setHoverPosition({ x: e.clientX, y: e.clientY })
+  }
+
   return (
-    <div className="space-y-6">
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="采集任务" value={stats ? String(stats.total_tasks) : '-'} icon={Video} color="#10B981" trend={stats ? (stats.tasks_trend > 0 ? `+${stats.tasks_trend}` : String(stats.tasks_trend)) : undefined} delay={0} />
-        <StatCard label="采集用户" value={stats ? String(stats.total_users) : '-'} icon={Users} color="#3B82F6" trend={stats ? (stats.users_trend > 0 ? `+${stats.users_trend}` : String(stats.users_trend)) : undefined} delay={0.1} />
-        <StatCard label="新增采集" value={stats ? String(stats.new_collected_today) : '-'} icon={Target} color="#F59E0B" trend={stats ? (stats.new_trend > 0 ? `+${stats.new_trend}` : String(stats.new_trend)) : undefined} delay={0.2} />
-        <StatCard label="待处理" value={stats ? String(stats.pending_count) : '-'} icon={Clock} color="#8B5CF6" trend={stats ? (stats.pending_trend > 0 ? `+${stats.pending_trend}` : String(stats.pending_trend)) : undefined} delay={0.3} />
+    <div className="space-y-4">
+      {/* Collection Configuration Card - Top Full Width */}
+      <div className="bg-white rounded-2xl border border-gray-100 p-4">
+        <div className="flex items-center gap-4 flex-wrap">
+          {showNewTaskHint && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="w-full mb-2 p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-700"
+            >
+              通过"输入关键词 → 选择平台 → 开始采集"来新建任务
+            </motion.div>
+          )}
+          <div className="flex-1 min-w-[200px]">
+            <div className="relative">
+              <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${searchFocused ? 'text-emerald-500' : 'text-gray-400'}`} />
+              <input
+                type="text"
+                placeholder="输入关键词..."
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                onKeyDown={(e) => e.key === 'Enter' && handleStartCollection()}
+                className={`w-full pl-9 pr-3 py-3 rounded-xl border transition-all outline-none text-sm ${
+                  searchFocused
+                    ? 'border-emerald-500 ring-2 ring-emerald-500/10'
+                    : 'border-gray-200 hover:border-gray-300'
+                }`}
+              />
+            </div>
+          </div>
+          <PlatformMultiSelect selected={selectedPlatforms} onChange={setSelectedPlatforms} />
+          <button
+            onClick={handleStartCollection}
+            disabled={!keyword.trim() || collecting}
+            className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {collecting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                采集中...
+              </>
+            ) : (
+              <>
+                <Search className="w-4 h-4" />
+                开始采集
+              </>
+            )}
+          </button>
+          {collectError && (
+            <p className="w-full text-xs text-red-500 mt-1">{collectError}</p>
+          )}
+        </div>
       </div>
 
       {/* Main Content */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Customer List - Left Side */}
+        {/* Task List - Left Side */}
+        <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+          <div className="p-4 border-b border-gray-100">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+                  <FileText className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">采集任务</h3>
+                  <p className="text-xs text-gray-500">多平台采集任务实时监控</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleNewTaskClick}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-medium hover:bg-emerald-100 transition-colors flex items-center gap-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  新建
+                </button>
+                <button
+                  onClick={handleStopAllTasks}
+                  className="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-medium hover:bg-red-100 transition-colors flex items-center gap-1"
+                >
+                  <Pause className="w-3 h-3" />
+                  停止
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Task Items */}
+          <div className="p-4 space-y-3">
+            {collectionTasks.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-8">暂无采集任务</p>
+            ) : (
+              collectionTasks.map((task) => (
+                <div
+                  key={task.id}
+                  onClick={() => handleTaskClick(task.id)}
+                  className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                    selectedTaskId === task.id
+                      ? 'border-emerald-400 bg-emerald-50/50 shadow-sm'
+                      : 'border-gray-100 hover:border-emerald-200 hover:shadow-sm'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {task.platforms.map(p => (
+                          <div key={p} className="flex items-center gap-1">
+                            <PlatformBadge platform={p === 'ks' ? '快手' : p === 'dy' ? '抖音' : p === 'xhs' ? '小红书' : p} />
+                            <StatusBadge status={p === 'xhs' ? (task.xhs_status || 'PENDING') : p === 'ks' ? (task.ks_status || 'PENDING') : (task.dy_status || 'PENDING')} />
+                          </div>
+                        ))}
+                      </div>
+                      <span className="text-sm font-medium text-gray-900">{task.keyword}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        title="停止"
+                        disabled={actionLoading === task.id || (task.platforms.every(p =>
+                          (p === 'xhs' ? task.xhs_status : p === 'ks' ? task.ks_status : task.dy_status) === 'STOPPED' ||
+                          (p === 'xhs' ? task.xhs_status : p === 'ks' ? task.ks_status : task.dy_status) === 'COMPLETED' ||
+                          (p === 'xhs' ? task.xhs_status : p === 'ks' ? task.ks_status : task.dy_status) === 'FAILED'
+                        ))}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleStopTask(task.id)
+                        }}
+                      >
+                        <Pause className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        className="p-1.5 rounded-lg bg-gray-50 text-gray-500 hover:bg-red-100 hover:text-red-600 transition-colors disabled:opacity-50"
+                        title="删除"
+                        disabled={actionLoading === task.id}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleDeleteTask(task.id)
+                        }}
+                      >
+                        {actionLoading === task.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 mt-2 text-xs text-gray-500 whitespace-nowrap">
+                    <span><span className="text-gray-700 font-medium">{task.collected_comments}</span> 评论</span>
+                    <span><span className="text-emerald-600 font-medium">{task.collected_notes}</span> 笔记</span>
+                    <span>{formatDateTime(task.created_at)}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Task List Pagination */}
+          {taskTotalPages > 1 && (
+            <div className="flex items-center justify-center gap-2 py-4 border-t border-gray-100">
+              <button
+                onClick={() => loadTasks(taskPage - 1)}
+                disabled={taskPage <= 1}
+                className="w-8 h-8 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+              >
+                <ChevronRight className="w-4 h-4 rotate-180" />
+              </button>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: taskTotalPages }, (_, i) => i + 1).map(page => (
+                  <button
+                    key={page}
+                    onClick={() => loadTasks(page)}
+                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
+                      taskPage === page
+                        ? 'bg-emerald-500 text-white'
+                        : 'text-gray-600 hover:bg-gray-100'
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={() => loadTasks(taskPage + 1)}
+                disabled={taskPage >= taskTotalPages}
+                className="w-8 h-8 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Customer List - Right Side */}
         <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 overflow-hidden">
           <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-3">
@@ -834,9 +1104,17 @@ function ShortVideoAcquisition() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 text-white flex items-center justify-center font-medium text-xs">
-                                {getFilteredAvatarChar(item)}
-                              </div>
+                              {getFilteredAvatar(item) ? (
+                                <img
+                                  src={getFilteredAvatar(item)}
+                                  alt=""
+                                  className="w-8 h-8 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 text-white flex items-center justify-center font-medium text-xs">
+                                  {getFilteredAvatarChar(item)}
+                                </div>
+                              )}
                               <div className="min-w-0">
                                 <div className="font-medium text-gray-900 text-sm truncate max-w-[100px]" title={getFilteredDisplayName(item)}>
                                   {getFilteredDisplayName(item)}
@@ -846,8 +1124,17 @@ function ShortVideoAcquisition() {
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <div className="text-sm text-gray-900 max-w-[200px] truncate" title={getFilteredNoteContent(item)}>
-                              {getFilteredNoteContent(item)}
+                            <div
+                              className="text-sm text-gray-900 max-w-[200px] cursor-help"
+                              onMouseEnter={(e) => {
+                                const info = getFullNoteInfo(item)
+                                handleNoteMouseEnter(e, info.title, info.content)
+                              }}
+                              onMouseLeave={handleNoteMouseLeave}
+                              onMouseMove={handleNoteMouseMove}
+                            >
+                              <div className="font-medium">{getTruncatedTitle(item.note_title)}</div>
+                              <div className="text-gray-500 truncate">{item.note_content || '-'}</div>
                             </div>
                           </td>
                           <td className="px-4 py-3">
@@ -901,9 +1188,17 @@ function ShortVideoAcquisition() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center font-medium text-xs">
-                              {getAvatarChar(user)}
-                            </div>
+                            {user.avatar ? (
+                              <img
+                                src={user.avatar}
+                                alt=""
+                                className="w-8 h-8 rounded-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center font-medium text-xs">
+                                {getAvatarChar(user)}
+                              </div>
+                            )}
                             <div className="min-w-0">
                               <div className="font-medium text-gray-900 text-sm truncate max-w-[100px]" title={getDisplayName(user)}>
                                 {getDisplayName(user)}
@@ -913,8 +1208,16 @@ function ShortVideoAcquisition() {
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="text-sm text-gray-900 max-w-[200px] truncate" title={user.note_content_full || user.note_content || ''}>
-                            {user.note_content || '-'}
+                          <div
+                            className="text-sm text-gray-900 max-w-[200px] cursor-help"
+                            onMouseEnter={(e) => {
+                              handleNoteMouseEnter(e, user.note_title || '', user.note_content_full || user.note_content || '')
+                            }}
+                            onMouseLeave={handleNoteMouseLeave}
+                            onMouseMove={handleNoteMouseMove}
+                          >
+                            <div className="font-medium">{getTruncatedTitle(user.note_title)}</div>
+                            <div className="text-gray-500 truncate">{user.note_content || '-'}</div>
                           </div>
                         </td>
                         <td className="px-4 py-3">
@@ -929,7 +1232,7 @@ function ShortVideoAcquisition() {
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="text-sm text-gray-500">
-                            {user.collected_at ? formatTime(user.comment_time) : '-'}
+                            {user.collected_at ? formatDateTime(user.collected_at) : '-'}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -943,13 +1246,6 @@ function ShortVideoAcquisition() {
                             >
                               <ExternalLink className="w-4 h-4" />
                             </a>
-                            <button
-                              onClick={() => setShowContactPopup(index)}
-                              className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
-                              title="联系方式"
-                            >
-                              <Phone className="w-4 h-4" />
-                            </button>
                             <button className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600" title="发私信">
                               <MessageSquare className="w-4 h-4" />
                             </button>
@@ -1216,7 +1512,7 @@ function ShortVideoAcquisition() {
                           <DetailItem label="评论ID" value={showDetailModal.comment_id} />
                           <DetailItem label="评论内容" value={showDetailModal.comment_content} />
                           <DetailItem label="评论点赞数" value={showDetailModal.comment_like_count} />
-                          <DetailItem label="评论时间" value={showDetailModal.comment_time ? formatTime(showDetailModal.comment_time) : '-'} />
+                          <DetailItem label="评论时间" value={showDetailModal.comment_time || '-'} />
                           <DetailItem label="父级评论ID" value={showDetailModal.parent_comment_id} />
                           <DetailItem label="父级评论内容" value={showDetailModal.parent_comment_content} />
                         </div>
@@ -1236,8 +1532,8 @@ function ShortVideoAcquisition() {
                       <div>
                         <h3 className="text-sm font-medium text-gray-500 mb-2">采集信息</h3>
                         <div className="grid grid-cols-2 gap-3">
-                          <DetailItem label="采集时间" value={showDetailModal.collected_at} />
-                          <DetailItem label="用户采集时间" value={showDetailModal.user_collected_at} />
+                          <DetailItem label="采集时间" value={formatDateTime(showDetailModal.collected_at)} />
+                          <DetailItem label="用户采集时间" value={formatDateTime(showDetailModal.user_collected_at)} />
                           <DetailItem label="来源平台" value={showDetailModal.platform} />
                         </div>
                       </div>
@@ -1382,215 +1678,29 @@ function ShortVideoAcquisition() {
             )}
           </AnimatePresence>
         </div>
-
-        {/* Collection Task Card - Right Side */}
-        <div className="col-span-1 space-y-4">
-          {/* Collection Configuration */}
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`bg-white rounded-2xl p-4 border transition-all duration-500 ${
-              highlightTaskCard
-                ? 'border-emerald-400 ring-4 ring-emerald-500/20 shadow-lg shadow-emerald-500/10'
-                : 'border-gray-100'
-            }`}
-          >
-            {showNewTaskHint && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="mb-3 p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-700"
-              >
-                通过"输入关键词 → 选择平台 → 开始采集"来新建任务
-              </motion.div>
-            )}
-            <div className="flex flex-col gap-3">
-              <div className="relative">
-                <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${searchFocused ? 'text-emerald-500' : 'text-gray-400'}`} />
-                <input
-                  type="text"
-                  placeholder="输入关键词..."
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  onFocus={() => setSearchFocused(true)}
-                  onBlur={() => setSearchFocused(false)}
-                  className={`w-full pl-9 pr-3 py-2 rounded-lg border transition-all outline-none text-sm ${
-                    searchFocused
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/10'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                />
-              </div>
-              <div className="flex gap-2 items-center">
-                <PlatformMultiSelect selected={selectedPlatforms} onChange={setSelectedPlatforms} />
-                <button
-                  onClick={handleStartCollection}
-                  disabled={!keyword.trim() || collecting}
-                  className="flex-1 px-3 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {collecting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      采集中...
-                    </>
-                  ) : (
-                    <>
-                      <Search className="w-4 h-4" />
-                      开始采集
-                    </>
-                  )}
-                </button>
-              </div>
-              {collectError && (
-                <p className="text-xs text-red-500 mt-1">{collectError}</p>
-              )}
-            </div>
-          </motion.div>
-
-          {/* Task List */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="bg-white rounded-2xl border border-gray-100 p-5"
-          >
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-                  <FileText className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900">采集任务 </h3>
-                  <p className="text-xs text-gray-500">多平台采集任务实时监控</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleNewTaskClick}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-medium hover:bg-emerald-100 transition-colors flex items-center gap-1"
-                >
-                  <Plus className="w-3 h-3" />
-                  新建
-                </button>
-                <button
-                  onClick={handleStopAllTasks}
-                  className="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-medium hover:bg-red-100 transition-colors flex items-center gap-1"
-                >
-                  <Pause className="w-3 h-3" />
-                  停止
-                </button>
-              </div>
-            </div>
-
-            {/* Multi-platform Task Grid */}
-            <div className="space-y-3">
-              {collectionTasks.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-4">暂无采集任务</p>
-              ) : (
-                collectionTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    onClick={() => handleTaskClick(task.id)}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                      selectedTaskId === task.id
-                        ? 'border-emerald-400 bg-emerald-50/50 shadow-sm'
-                        : 'border-gray-100 hover:border-emerald-200 hover:shadow-sm'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <PlatformBadge platform={task.platform === 'ks' ? '快手' : task.platform === 'xhs' ? '小红书' : task.platform} />
-                        <span className="text-sm font-medium text-gray-900">{task.keyword}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-xs whitespace-nowrap ${
-                          task.status === 'RUNNING' || task.status === 'PENDING' ? 'bg-blue-100 text-blue-600 animate-pulse' :
-                          task.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-600' :
-                          task.status === 'FAILED' ? 'bg-red-100 text-red-600' :
-                          task.status === 'STOPPED' ? 'bg-orange-100 text-orange-600' :
-                          'bg-gray-100 text-gray-600'
-                        }`}>
-                          {task.status === 'RUNNING' ? '采集中' :
-                           task.status === 'PENDING' ? '等待中' :
-                           task.status === 'COMPLETED' ? '已完成' :
-                           task.status === 'FAILED' ? '失败' :
-                           task.status === 'STOPPED' ? '已暂停' : task.status}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                          title="停止"
-                          disabled={actionLoading === task.id || task.status === 'STOPPED' || task.status === 'COMPLETED' || task.status === 'FAILED'}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleStopTask(task.id)
-                          }}
-                        >
-                          <Pause className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          className="p-1.5 rounded-lg bg-gray-50 text-gray-500 hover:bg-red-100 hover:text-red-600 transition-colors disabled:opacity-50"
-                          title="删除"
-                          disabled={actionLoading === task.id}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleDeleteTask(task.id)
-                          }}
-                        >
-                          {actionLoading === task.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Trash2 className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3 mt-2 text-xs text-gray-500 whitespace-nowrap">
-                      <span><span className="text-gray-700 font-medium">{task.collected_comments}</span> 评论</span>
-                      <span><span className="text-emerald-600 font-medium">{task.collected_notes}</span> 笔记</span>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* Pagination */}
-            {taskTotalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 mt-4">
-                <button
-                  onClick={() => loadTasks(taskPage - 1)}
-                  disabled={taskPage <= 1}
-                  className="w-8 h-8 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
-                >
-                  <ChevronRight className="w-4 h-4 rotate-180" />
-                </button>
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: taskTotalPages }, (_, i) => i + 1).map(page => (
-                    <button
-                      key={page}
-                      onClick={() => loadTasks(page)}
-                      className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
-                        taskPage === page
-                          ? 'bg-emerald-500 text-white'
-                          : 'text-gray-600 hover:bg-gray-100'
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  onClick={() => loadTasks(taskPage + 1)}
-                  disabled={taskPage >= taskTotalPages}
-                  className="w-8 h-8 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-          </motion.div>
-        </div>
       </div>
+
+      {/* Hover Tooltip for Note Content */}
+      <AnimatePresence>
+        {hoveredNote && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="fixed z-[9999] pointer-events-none"
+            style={{
+              left: typeof window !== 'undefined' ? Math.min(hoverPosition.x + 10, window.innerWidth - 320) : hoverPosition.x + 10,
+              top: hoverPosition.y + 10,
+              maxWidth: '300px'
+            }}
+          >
+            <div className="bg-gray-900 text-white rounded-lg shadow-xl p-3 text-sm">
+              <div className="font-medium mb-1">{hoveredNote.title || '(无标题)'}</div>
+              <div className="text-gray-300 whitespace-pre-wrap break-words">{hoveredNote.content || '(无内容)'}</div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -1856,12 +1966,6 @@ function LiveAcquisition() {
                         title="发私信"
                       >
                         <MessageSquare className="w-4 h-4" />
-                      </button>
-                      <button
-                        className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
-                        title="联系方式"
-                      >
-                        <Phone className="w-4 h-4" />
                       </button>
                     </div>
                   </td>

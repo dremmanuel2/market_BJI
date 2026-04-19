@@ -658,13 +658,17 @@ model CollectionTask {
   sort        String   @default("general")
   note_type   String   @default("_0")
   note_time   String?
-  status      String   @default("PENDING")
-  progress    Int      @default(0)
   total_notes Int      @default(0)
   collected_notes Int  @default(0)
   collected_comments Int @default(0)
   error_msg   String?
-  platform    String   @default("xhs")
+  platforms   String[]  @default(["xhs"])
+  xhs_status  String    @default("PENDING")
+  ks_status   String    @default("PENDING")
+  dy_status   String    @default("PENDING")
+  xhs_progress Int      @default(0)
+  ks_progress Int       @default(0)
+  dy_progress Int       @default(0)
   user_id     String
   company_id  String
   created_at  DateTime @default(now())
@@ -676,6 +680,8 @@ model CollectionTask {
   comments XHSComment[]
   ksNotes KSNote[]
   ksComments KSComment[]
+  dyNotes DYNote[]
+  dyComments DYComment[]
 
   @@map("CollectionTask")
 }
@@ -942,4 +948,82 @@ model KSUser {
   collected_at         DateTime @default(now())
 
   notes   KSNote[]  @relation("UserNotes")
+}
+
+// ============================================
+// 抖音数据采集 (Douyin Data Collection)
+// ============================================
+
+model DYNote {
+  id                    String   @id
+  task_id               String
+  title                 String?
+  description           String?
+  type                  String   @default("video")  // video
+  liked_count           Int      @default(0)
+  collected_count        Int      @default(0)
+  comments_count         Int      @default(0)
+  shared_count          Int      @default(0)
+  forward_count         Int      @default(0)
+  view_count            Int      @default(0)
+  timestamp             Int?                        // 发布时间戳（秒）
+  user_id               String?                     // 作者uid
+  user_sec_uid          String?                     // 作者安全UID
+  user_nickname          String?
+  user_short_id         String?
+  user_avatar           String?
+  user_verified         Boolean?
+  video_url             String?
+  cover_url             String?
+  raw_data              Json?
+  collected_at          DateTime @default(now())
+
+  task      CollectionTask @relation(fields: [task_id], references: [id])
+  comments  DYComment[]
+  user_info DYUser?          @relation("UserNotes", fields: [user_sec_uid], references: [sec_uid])
+}
+
+model DYComment {
+  id                    String   @id
+  task_id               String
+  note_id               String
+  parent_comment_id     String?
+  content               String
+  like_count            Int      @default(0)
+  sub_comment_count     Int      @default(0)
+  time                  Int?
+  user_uid              String?
+  user_sec_uid          String?
+  user_nickname         String?
+  user_unique_id        String?
+  user_avatar           String?
+  target_user_nickname  String?
+  raw_data              Json?
+  collected_at          DateTime @default(now())
+
+  task   CollectionTask @relation(fields: [task_id], references: [id])
+  note   DYNote           @relation(fields: [note_id], references: [id])
+}
+
+model DYUser {
+  sec_uid               String   @id
+  uid                   String?
+  nickname              String?
+  short_id             String?
+  avatar                String?
+  avatar_large         String?
+  gender               Int?                        // 0=未知, 1=男, 2=女
+  signature             String?
+  country              String?
+  province             String?
+  city                 String?
+  district             String?
+  fans                 Int?
+  follows              Int?
+  liked                Int?
+  video_count          Int?
+  verified             Boolean  @default(false)
+  collected_at         DateTime @default(now())
+
+  notes   DYNote[]  @relation("UserNotes")
 }

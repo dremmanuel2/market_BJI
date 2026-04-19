@@ -197,10 +197,10 @@ async def create_collection_task(
     # 创建任务记录
     result = await db.fetchrow(
         """
-        INSERT INTO "CollectionTask" (id, keyword, sort, note_type, note_time, platform, user_id, company_id, created_at, updated_at)
-        VALUES (gen_random_uuid(), $1, $2, $3, $4, 'xhs', $5, $6, now(), now())
+        INSERT INTO "CollectionTask" (id, keyword, sort, note_type, note_time, platforms, user_id, company_id, created_at, updated_at)
+        VALUES (gen_random_uuid(), $1, $2, $3, $4, ARRAY['xhs'], $5, $6, now(), now())
         RETURNING id, keyword, sort, note_type, note_time, status, progress,
-                  total_notes, collected_notes, collected_comments, error_msg, created_at
+                 total_notes, collected_notes, collected_comments, error_msg, created_at
         """,
         req.keyword,
         req.sort,
@@ -250,7 +250,7 @@ async def list_collection_tasks(
     company_id = user_data.get("company_id")
 
     # 构建 WHERE 条件
-    where_clause = "WHERE user_id = $1 AND company_id = $2 AND platform = 'xhs'"
+    where_clause = "WHERE user_id = $1 AND company_id = $2 AND platforms && ARRAY['xhs']"
     params = [user_id, company_id]
     param_idx = 3
 

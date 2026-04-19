@@ -238,13 +238,17 @@ export interface CollectionTask {
   sort: string
   note_type: string
   note_time?: string
-  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'STOPPED'
-  progress: number
   total_notes: number
   collected_notes: number
   collected_comments: number
   error_msg?: string
-  platform: string
+  platforms: string[]
+  xhs_status?: string
+  ks_status?: string
+  dy_status?: string
+  xhs_progress?: number
+  ks_progress?: number
+  dy_progress?: number
   created_at: string
 }
 
@@ -317,7 +321,7 @@ export interface XHSCollectedUser {
   comment_id?: string
   comment_content?: string
   comment_like_count?: number
-  comment_time?: number
+  comment_time?: string
   parent_comment_id?: string
   parent_comment_content?: string
   phone?: string
@@ -475,6 +479,7 @@ export const xhsCollection = {
 export interface CollectionResultItem {
   id: string
   type: 'note' | 'comment'
+  platform?: string
   note_id?: string
   note_title?: string
   note_content?: string
@@ -483,14 +488,16 @@ export interface CollectionResultItem {
   note_comments_count?: number
   note_user_nickname?: string
   note_user_red_id?: string
+  note_user_avatar?: string
   note_link?: string
   note_timestamp?: number
   comment_id?: string
   comment_content?: string
   comment_like_count?: number
-  comment_time?: number
+  comment_time?: string
   comment_user_nickname?: string
   comment_user_red_id?: string
+  comment_user_avatar?: string
   parent_comment_content?: string
   collected_at?: string
 }
@@ -594,7 +601,7 @@ export const collection = {
     sort?: string
     note_type?: string
     note_time?: string
-    platform: 'xhs' | 'ks'
+    platforms: string[]
   }) =>
     request<any>('/collection/tasks', {
       method: 'POST',
@@ -603,55 +610,56 @@ export const collection = {
     }),
 
   // 获取任务列表（分页）
-  listTasks: (token: string, page: number = 1, pageSize: number = 10, platform?: 'xhs' | 'ks') => {
-    let url = `/collection/tasks?page=${page}&page_size=${pageSize}`
-    if (platform) url += `&platform=${platform}`
-    return request<any>(url, { token })
+  listTasks: (token: string, page: number = 1, pageSize: number = 10) => {
+    return request<any>(`/collection/tasks?page=${page}&page_size=${pageSize}`, { token })
   },
 
   // 获取任务详情
-  getTask: (token: string, taskId: string, platform: 'xhs' | 'ks') =>
+  getTask: (token: string, taskId: string, platform: 'xhs' | 'ks' | 'dy') =>
     request<any>(`/collection/tasks/${taskId}?platform=${platform}`, { token }),
 
   // 获取任务状态（用于轮询）
-  getTaskStatus: (token: string, taskId: string, platform: 'xhs' | 'ks') =>
+  getTaskStatus: (token: string, taskId: string, platform: 'xhs' | 'ks' | 'dy') =>
     request<any>(`/collection/tasks/${taskId}/status?platform=${platform}`, { token }),
 
   // 停止任务
-  stopTask: (token: string, taskId: string, platform: 'xhs' | 'ks') =>
+  stopTask: (token: string, taskId: string, platform: 'xhs' | 'ks' | 'dy') =>
     request<void>(`/collection/tasks/${taskId}/stop?platform=${platform}`, {
       method: 'POST',
       token,
     }),
 
   // 删除任务
-  deleteTask: (token: string, taskId: string, platform: 'xhs' | 'ks') =>
+  deleteTask: (token: string, taskId: string, platform: 'xhs' | 'ks' | 'dy') =>
     request<void>(`/collection/tasks/${taskId}?platform=${platform}`, {
       method: 'DELETE',
       token,
     }),
 
   // 获取采集的笔记/视频（分页）
-  getNotes: (token: string, taskId: string, platform: 'xhs' | 'ks', page: number = 1, pageSize: number = 20) =>
+  getNotes: (token: string, taskId: string, platform: 'xhs' | 'ks' | 'dy', page: number = 1, pageSize: number = 20) =>
     request<any>(`/collection/tasks/${taskId}/notes?platform=${platform}&page=${page}&page_size=${pageSize}`, { token }),
 
   // 获取采集的评论（分页）
-  getComments: (token: string, taskId: string, platform: 'xhs' | 'ks', noteId?: string, page: number = 1, pageSize: number = 20) => {
+  getComments: (token: string, taskId: string, platform: 'xhs' | 'ks' | 'dy', noteId?: string, page: number = 1, pageSize: number = 20) => {
     let url = `/collection/tasks/${taskId}/comments?platform=${platform}&page=${page}&page_size=${pageSize}`
     if (noteId) url += `&note_id=${noteId}`
     return request<any>(url, { token })
   },
 
   // 获取采集的用户（分页）
-  getUsers: (token: string, taskId: string, platform: 'xhs' | 'ks', page: number = 1, pageSize: number = 20) =>
-    request<any>(`/collection/tasks/${taskId}/users?platform=${platform}&page=${page}&page_size=${pageSize}`, { token }),
+  getUsers: (token: string, taskId: string, platform?: 'xhs' | 'ks' | 'dy', page: number = 1, pageSize: number = 20) => {
+    let url = `/collection/tasks/${taskId}/users?page=${page}&page_size=${pageSize}`
+    if (platform) url += `&platform=${platform}`
+    return request<any>(url, { token })
+  },
 
   // 获取完整采集数据
-  getData: (token: string, taskId: string, platform: 'xhs' | 'ks') =>
+  getData: (token: string, taskId: string, platform: 'xhs' | 'ks' | 'dy') =>
     request<any>(`/collection/tasks/${taskId}/data?platform=${platform}`, { token }),
 
   // 获取最新一个有结果的任务
-  getLatestTaskWithResults: (token: string, platform?: 'xhs' | 'ks') => {
+  getLatestTaskWithResults: (token: string, platform?: 'xhs' | 'ks' | 'dy') => {
     let url = '/collection/latest-task-with-results'
     if (platform) url += `?platform=${platform}`
     return request<any>(url, { token })
@@ -668,7 +676,7 @@ export const collectionResults = {
   filter: (
     token: string,
     taskId: string,
-    platform: 'xhs' | 'ks',
+    platform: 'xhs' | 'ks' | 'dy',
     options: {
       keyword?: string
       filterType?: 'all' | 'notes' | 'comments'
@@ -699,7 +707,7 @@ export const collectionResults = {
   export: async (
     token: string,
     taskId: string,
-    platform: 'xhs' | 'ks',
+    platform: 'xhs' | 'ks' | 'dy',
     options: {
       keyword?: string
       filterType?: 'all' | 'notes' | 'comments'

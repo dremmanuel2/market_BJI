@@ -3,6 +3,7 @@
 支持小红书(XHS)和快手(KS)平台
 """
 import asyncio
+import logging
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Response, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -17,6 +18,9 @@ from .base import get_current_user, get_db
 from ..db.database import get_pool
 from ..services.xhs_service import run_collection_task as run_xhs_task, stop_collection_task as stop_xhs_task
 from ..services.ks_service import run_collection_task as run_ks_task, stop_collection_task as stop_ks_task
+from ..services.dy_service import run_collection_task as run_dy_task, stop_collection_task as stop_dy_task
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/collection", tags=["数据采集"])
 
@@ -30,7 +34,7 @@ class CreateCollectionTaskRequest(BaseModel):
     sort: str = "general"
     note_type: str = "_0"
     note_time: Optional[str] = None
-    platform: str = "xhs"  # xhs=小红书, ks=快手
+    platforms: List[str] = ["xhs"]  # 支持多平台: xhs=小红书, ks=快手, dy=抖音
 
 
 class CollectionTaskResponse(BaseModel):
@@ -39,24 +43,32 @@ class CollectionTaskResponse(BaseModel):
     sort: str
     note_type: str
     note_time: Optional[str]
-    status: str
-    progress: int
     total_notes: int
     collected_notes: int
     collected_comments: int
     error_msg: Optional[str]
-    platform: str
+    platforms: List[str]
+    xhs_status: Optional[str] = None
+    ks_status: Optional[str] = None
+    dy_status: Optional[str] = None
+    xhs_progress: Optional[int] = None
+    ks_progress: Optional[int] = None
+    dy_progress: Optional[int] = None
     created_at: datetime
 
 
 class CollectionTaskStatusResponse(BaseModel):
     id: str
-    status: str
-    progress: int
     total_notes: int
     collected_notes: int
     collected_comments: int
     error_msg: Optional[str]
+    xhs_status: Optional[str] = None
+    ks_status: Optional[str] = None
+    dy_status: Optional[str] = None
+    xhs_progress: Optional[int] = None
+    ks_progress: Optional[int] = None
+    dy_progress: Optional[int] = None
 
 
 class CollectedNoteResponse(BaseModel):
@@ -137,7 +149,7 @@ class CollectedUserDetailResponse(BaseModel):
     comment_id: Optional[str]
     comment_content: Optional[str]
     comment_like_count: Optional[int]
-    comment_time: Optional[int]
+    comment_time: Optional[str]
     parent_comment_id: Optional[str]
     parent_comment_content: Optional[str]
     phone: Optional[str]
@@ -195,66 +207,57 @@ async def create_collection_task(
     user_id = user_data.get("sub")
     company_id = user_data.get("company_id")
 
-    # 根据platform选择不同的表
-    if req.platform == "ks":
-        # 快手任务
-        result = await db.fetchrow(
-            """
-            INSERT INTO "CollectionTask" (id, keyword, sort, note_type, note_time, platform, user_id, company_id, created_at, updated_at)
-            VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, now(), now())
-            RETURNING id, keyword, sort, note_type, note_time, status, progress,
-                      total_notes, collected_notes, collected_comments, error_msg, created_at
-            """,
-            req.keyword,
-            req.sort,
-            req.note_type,
-            req.note_time,
-            req.platform,
-            user_id,
-            company_id,
-        )
+    # Normalize platforms list
+    platforms = [p.strip() for p in req.platforms if p.strip() in ("xhs", "ks", "dy")]
+    if not platforms:
+        platforms = ["xhs"]
 
-        db_pool = await get_pool()
-        background_tasks.add_task(
-            run_ks_task,
-            db_pool,
-            result["id"],
-            req.keyword,
-            req.sort,
-            req.note_type,
-            req.note_time,
-        )
-    else:
-        # 小红书任务（默认）
-        result = await db.fetchrow(
-            """
-            INSERT INTO "CollectionTask" (id, keyword, sort, note_type, note_time, platform, user_id, company_id, created_at, updated_at)
-            VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, now(), now())
-            RETURNING id, keyword, sort, note_type, note_time, status, progress,
-                      total_notes, collected_notes, collected_comments, error_msg, created_at
-            """,
-            req.keyword,
-            req.sort,
-            req.note_type,
-            req.note_time,
-            req.platform,
-            user_id,
-            company_id,
-        )
+    # 初始化各平台状态（始终提供默认值，避免NOT NULL约束冲突）
+    xhs_status = "PENDING" if "xhs" in platforms else "PENDING"
+    ks_status = "PENDING" if "ks" in platforms else "PENDING"
+    dy_status = "PENDING" if "dy" in platforms else "PENDING"
 
-        db_pool = await get_pool()
-        background_tasks.add_task(
-            run_xhs_task,
-            db_pool,
-            result["id"],
-            req.keyword,
-            req.sort,
-            req.note_type,
-            req.note_time,
-        )
+    result = await db.fetchrow(
+        """
+        INSERT INTO "CollectionTask" (id, keyword, sort, note_type, note_time, platforms, user_id, company_id, xhs_status, ks_status, dy_status, created_at, updated_at)
+        VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now(), now())
+        RETURNING id, keyword, sort, note_type, note_time,
+                 total_notes, collected_notes, collected_comments, error_msg,
+                 platforms, xhs_status, ks_status, dy_status, xhs_progress, ks_progress, dy_progress, created_at
+        """,
+        req.keyword,
+        req.sort,
+        req.note_type,
+        req.note_time,
+        platforms,
+        user_id,
+        company_id,
+        xhs_status,
+        ks_status,
+        dy_status,
+    )
+
+    db_pool = await get_pool()
+
+    # 使用 asyncio.gather 并行执行所有平台采集任务
+    async def run_all_platforms():
+        tasks = []
+        for p in platforms:
+            if p == "ks":
+                tasks.append(run_ks_task(db_pool, result["id"], req.keyword, req.sort, req.note_type, req.note_time, p))
+            elif p == "dy":
+                tasks.append(run_dy_task(db_pool, result["id"], req.keyword, req.sort, req.note_type, req.note_time, p))
+            else:
+                tasks.append(run_xhs_task(db_pool, result["id"], req.keyword, req.sort, req.note_type, req.note_time, p))
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        for p, r in zip(platforms, results):
+            if isinstance(r, Exception):
+                logger.error(f"[Task {result['id']}] 平台 {p} 执行异常: {r}")
+
+    background_tasks.add_task(run_all_platforms)
 
     task = dict(result)
-    task["platform"] = req.platform
+    task["platforms"] = platforms
     return CollectionTaskResponse(**task)
 
 
@@ -270,116 +273,53 @@ class PaginatedTasksResponse(BaseModel):
 async def list_collection_tasks(
     page: int = 1,
     page_size: int = 10,
-    status: Optional[str] = None,
-    platform: str = Query(None, description="平台筛选: xhs/ks，不传则查所有"),
     user_data: dict = Depends(get_current_user),
     db: asyncpg.Connection = Depends(get_db),
 ):
     """
-    获取采集任务列表（分页）
+    获取采集任务列表（分页），实时从各平台表统计笔记数和评论数
     """
     user_id = user_data.get("sub")
     company_id = user_data.get("company_id")
 
-    items = []
-    total = 0
-    total_pages = 1
+    where_clause = 'WHERE user_id = $1 AND company_id = $2'
+    params: List[Any] = [user_id, company_id]
+    param_idx = 3
 
-    if platform == "ks":
-        # 只查快手任务
-        where_clause = "WHERE user_id = $1 AND company_id = $2"
-        params = [user_id, company_id]
-        param_idx = 3
+    count_query = f'SELECT COUNT(*) as total FROM "CollectionTask" {where_clause}'
+    total = await db.fetchval(count_query, *params)
 
-        if status:
-            where_clause += f" AND status = ${param_idx}"
-            params.append(status)
-            param_idx += 1
+    page = max(1, page)
+    page_size = max(1, min(50, page_size))
+    offset = (page - 1) * page_size
+    total_pages = (total + page_size - 1) // page_size if total > 0 else 1
 
-        count_query = f'SELECT COUNT(*) as total FROM "CollectionTask" {where_clause}'
-        total = await db.fetchval(count_query, *params)
+    query = f'''
+        SELECT
+            t.id, t.keyword, t.sort, t.note_type, t.note_time,
+            t.total_notes,
+            COALESCE(xn.cnt, 0) + COALESCE(kn.cnt, 0) + COALESCE(dn.cnt, 0) AS collected_notes,
+            COALESCE(xc.cnt, 0) + COALESCE(kc.cnt, 0) + COALESCE(dc.cnt, 0) AS collected_comments,
+            t.error_msg,
+            t.platforms,
+            t.xhs_status, t.ks_status, t.dy_status,
+            t.xhs_progress, t.ks_progress, t.dy_progress,
+            t.created_at
+        FROM "CollectionTask" t
+        LEFT JOIN (SELECT task_id, COUNT(*) as cnt FROM "XHSNote" GROUP BY task_id) xn ON xn.task_id = t.id
+        LEFT JOIN (SELECT task_id, COUNT(*) as cnt FROM "KSNote" GROUP BY task_id) kn ON kn.task_id = t.id
+        LEFT JOIN (SELECT task_id, COUNT(*) as cnt FROM "DYNote" GROUP BY task_id) dn ON dn.task_id = t.id
+        LEFT JOIN (SELECT task_id, COUNT(*) as cnt FROM "XHSComment" GROUP BY task_id) xc ON xc.task_id = t.id
+        LEFT JOIN (SELECT task_id, COUNT(*) as cnt FROM "KSComment" GROUP BY task_id) kc ON kc.task_id = t.id
+        LEFT JOIN (SELECT task_id, COUNT(*) as cnt FROM "DYComment" GROUP BY task_id) dc ON dc.task_id = t.id
+        {where_clause}
+        ORDER BY t.created_at DESC
+        LIMIT ${param_idx} OFFSET ${param_idx + 1}
+    '''
+    params.extend([page_size, offset])
 
-        page = max(1, page)
-        page_size = max(1, min(50, page_size))
-        offset = (page - 1) * page_size
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
-
-        query = f'''
-            SELECT id, keyword, sort, note_type, note_time, status, progress,
-                   total_notes, collected_notes, collected_comments, error_msg, platform, created_at
-            FROM "CollectionTask"
-            {where_clause}
-            ORDER BY created_at DESC
-            LIMIT ${param_idx} OFFSET ${param_idx + 1}
-        '''
-        params.extend([page_size, offset])
-
-        tasks = await db.fetch(query, *params)
-        items = [CollectionTaskResponse(**dict(t)) for t in tasks]
-
-    elif platform == "xhs":
-        # 只查小红书任务
-        where_clause = "WHERE user_id = $1 AND company_id = $2"
-        params = [user_id, company_id]
-        param_idx = 3
-
-        if status:
-            where_clause += f" AND status = ${param_idx}"
-            params.append(status)
-            param_idx += 1
-
-        count_query = f'SELECT COUNT(*) as total FROM "CollectionTask" {where_clause}'
-        total = await db.fetchval(count_query, *params)
-
-        page = max(1, page)
-        page_size = max(1, min(50, page_size))
-        offset = (page - 1) * page_size
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
-
-        query = f'''
-            SELECT id, keyword, sort, note_type, note_time, status, progress,
-                   total_notes, collected_notes, collected_comments, error_msg, platform, created_at
-            FROM "CollectionTask"
-            {where_clause}
-            ORDER BY created_at DESC
-            LIMIT ${param_idx} OFFSET ${param_idx + 1}
-        '''
-        params.extend([page_size, offset])
-
-        tasks = await db.fetch(query, *params)
-        items = [CollectionTaskResponse(**dict(t)) for t in tasks]
-
-    else:
-        # 查询所有平台任务
-        where_clause = "WHERE user_id = $1 AND company_id = $2"
-        params = [user_id, company_id]
-        param_idx = 3
-
-        if status:
-            where_clause += f" AND status = ${param_idx}"
-            params.append(status)
-            param_idx += 1
-
-        count_query = f'SELECT COUNT(*) as total FROM "CollectionTask" {where_clause}'
-        total = await db.fetchval(count_query, *params)
-
-        page = max(1, page)
-        page_size = max(1, min(50, page_size))
-        offset = (page - 1) * page_size
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
-
-        query = f'''
-            SELECT id, keyword, sort, note_type, note_time, status, progress,
-                   total_notes, collected_notes, collected_comments, error_msg, platform, created_at
-            FROM "CollectionTask"
-            {where_clause}
-            ORDER BY created_at DESC
-            LIMIT ${param_idx} OFFSET ${param_idx + 1}
-        '''
-        params.extend([page_size, offset])
-
-        tasks = await db.fetch(query, *params)
-        items = [CollectionTaskResponse(**dict(t)) for t in tasks]
+    tasks = await db.fetch(query, *params)
+    items = [CollectionTaskResponse(**dict(t)) for t in tasks]
 
     return PaginatedTasksResponse(
         items=items,
@@ -393,7 +333,6 @@ async def list_collection_tasks(
 @router.get("/tasks/{task_id}", response_model=CollectionTaskResponse)
 async def get_collection_task(
     task_id: str,
-    platform: str = Query(..., description="平台: xhs/ks"),
     user_data: dict = Depends(get_current_user),
     db: asyncpg.Connection = Depends(get_db),
 ):
@@ -403,72 +342,48 @@ async def get_collection_task(
     user_id = user_data.get("sub")
     company_id = user_data.get("company_id")
 
-    if platform == "ks":
-        result = await db.fetchrow(
-            """
-            SELECT id, keyword, sort, note_type, note_time, status, progress,
-                   total_notes, error_msg, platform, created_at
-            FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+    result = await db.fetchrow(
+        """
+        SELECT id, keyword, sort, note_type, note_time,
+               total_notes, error_msg, platforms, xhs_status, ks_status, dy_status,
+               xhs_progress, ks_progress, dy_progress, created_at
+        FROM "CollectionTask"
+        WHERE id = $1 AND user_id = $2 AND company_id = $3
+        """,
+        task_id,
+        user_id,
+        company_id,
+    )
 
-        if not result:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not result:
+        raise HTTPException(status_code=404, detail="任务不存在")
 
-        collected_notes = await db.fetchval(
-            'SELECT COUNT(*) FROM "KSNote" WHERE task_id = $1',
-            task_id,
-        )
-        collected_comments = await db.fetchval(
-            'SELECT COUNT(*) FROM "KSComment" WHERE task_id = $1',
-            task_id,
-        )
+    platforms = result.get("platforms") or []
 
-        return CollectionTaskResponse(
-            **dict(result),
-            collected_notes=collected_notes,
-            collected_comments=collected_comments,
-        )
-    else:
-        result = await db.fetchrow(
-            """
-            SELECT id, keyword, sort, note_type, note_time, status, progress,
-                   total_notes, error_msg, platform, created_at
-            FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+    # Count from all relevant platform tables
+    collected_notes = 0
+    collected_comments = 0
 
-        if not result:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if "xhs" in platforms:
+        collected_notes += await db.fetchval('SELECT COUNT(*) FROM "XHSNote" WHERE task_id = $1', task_id) or 0
+        collected_comments += await db.fetchval('SELECT COUNT(*) FROM "XHSComment" WHERE task_id = $1', task_id) or 0
+    if "ks" in platforms:
+        collected_notes += await db.fetchval('SELECT COUNT(*) FROM "KSNote" WHERE task_id = $1', task_id) or 0
+        collected_comments += await db.fetchval('SELECT COUNT(*) FROM "KSComment" WHERE task_id = $1', task_id) or 0
+    if "dy" in platforms:
+        collected_notes += await db.fetchval('SELECT COUNT(*) FROM "DYNote" WHERE task_id = $1', task_id) or 0
+        collected_comments += await db.fetchval('SELECT COUNT(*) FROM "DYComment" WHERE task_id = $1', task_id) or 0
 
-        collected_notes = await db.fetchval(
-            'SELECT COUNT(*) FROM "XHSNote" WHERE task_id = $1',
-            task_id,
-        )
-        collected_comments = await db.fetchval(
-            'SELECT COUNT(*) FROM "XHSComment" WHERE task_id = $1',
-            task_id,
-        )
-
-        return CollectionTaskResponse(
-            **dict(result),
-            collected_notes=collected_notes,
-            collected_comments=collected_comments,
-        )
+    return CollectionTaskResponse(
+        **dict(result),
+        collected_notes=collected_notes,
+        collected_comments=collected_comments,
+    )
 
 
 @router.get("/tasks/{task_id}/status", response_model=CollectionTaskStatusResponse)
 async def get_collection_task_status(
     task_id: str,
-    platform: str = Query(..., description="平台: xhs/ks"),
     user_data: dict = Depends(get_current_user),
     db: asyncpg.Connection = Depends(get_db),
 ):
@@ -478,28 +393,18 @@ async def get_collection_task_status(
     user_id = user_data.get("sub")
     company_id = user_data.get("company_id")
 
-    if platform == "ks":
-        result = await db.fetchrow(
-            """
-            SELECT id, status, progress, total_notes, collected_notes, collected_comments, error_msg
-            FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
-    else:
-        result = await db.fetchrow(
-            """
-            SELECT id, status, progress, total_notes, collected_notes, collected_comments, error_msg
-            FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+    result = await db.fetchrow(
+        """
+        SELECT id, total_notes, collected_notes, collected_comments,
+               error_msg, platforms, xhs_status, ks_status, dy_status,
+               xhs_progress, ks_progress, dy_progress
+        FROM "CollectionTask"
+        WHERE id = $1 AND user_id = $2 AND company_id = $3
+        """,
+        task_id,
+        user_id,
+        company_id,
+    )
 
     if not result:
         raise HTTPException(status_code=404, detail="任务不存在")
@@ -510,70 +415,62 @@ async def get_collection_task_status(
 @router.post("/tasks/{task_id}/stop")
 async def stop_collection(
     task_id: str,
-    platform: str = Query(..., description="平台: xhs/ks"),
     user_data: dict = Depends(get_current_user),
     db: asyncpg.Connection = Depends(get_db),
 ):
     """
-    停止采集任务
+    停止采集任务（所有平台）
     """
     user_id = user_data.get("sub")
     company_id = user_data.get("company_id")
 
-    if platform == "ks":
-        result = await db.fetchrow(
-            """
-            SELECT id, status FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+    result = await db.fetchrow(
+        """
+        SELECT id, platforms, xhs_status, ks_status, dy_status FROM "CollectionTask"
+        WHERE id = $1 AND user_id = $2 AND company_id = $3
+        """,
+        task_id,
+        user_id,
+        company_id,
+    )
 
-        if not result:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not result:
+        raise HTTPException(status_code=404, detail="任务不存在")
 
-        if result["status"] in ["COMPLETED", "FAILED", "STOPPED"]:
-            raise HTTPException(status_code=400, detail="任务已结束，无法停止")
+    # Check if all active platforms are already in terminal state
+    platforms = result.get("platforms") or []
+    can_stop = False
+    if "xhs" in platforms and result.get("xhs_status") in ["PENDING", "RUNNING"]:
+        can_stop = True
+    if "ks" in platforms and result.get("ks_status") in ["PENDING", "RUNNING"]:
+        can_stop = True
+    if "dy" in platforms and result.get("dy_status") in ["PENDING", "RUNNING"]:
+        can_stop = True
 
-        stop_ks_task(task_id)
+    if not can_stop:
+        raise HTTPException(status_code=400, detail="任务已结束，无法停止")
 
-        await db.execute(
-            """
-            UPDATE "CollectionTask"
-            SET status = 'STOPPED', updated_at = NOW()
-            WHERE id = $1
-            """,
-            task_id,
-        )
-    else:
-        result = await db.fetchrow(
-            """
-            SELECT id, status FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+    if "ks" in platforms:
+        stop_ks_task(task_id, "ks")
+    if "xhs" in platforms:
+        stop_xhs_task(task_id, "xhs")
+    if "dy" in platforms:
+        stop_dy_task(task_id, "dy")
 
-        if not result:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    # Update all per-platform status fields
+    updates = ["updated_at = NOW()"]
+    params = [task_id]
+    if "xhs" in platforms:
+        updates.append("xhs_status = 'STOPPED'")
+    if "ks" in platforms:
+        updates.append("ks_status = 'STOPPED'")
+    if "dy" in platforms:
+        updates.append("dy_status = 'STOPPED'")
 
-        if result["status"] in ["COMPLETED", "FAILED", "STOPPED"]:
-            raise HTTPException(status_code=400, detail="任务已结束，无法停止")
-
-        stop_xhs_task(task_id)
-
-        await db.execute(
-            """
-            UPDATE "CollectionTask"
-            SET status = 'STOPPED', updated_at = NOW()
-            WHERE id = $1
-            """,
-            task_id,
-        )
+    await db.execute(
+        f'''UPDATE "CollectionTask" SET {', '.join(updates)} WHERE id = $1''',
+        *params,
+    )
 
     return {"message": "任务已停止"}
 
@@ -581,53 +478,40 @@ async def stop_collection(
 @router.delete("/tasks/{task_id}")
 async def delete_collection_task(
     task_id: str,
-    platform: str = Query(..., description="平台: xhs/ks"),
     user_data: dict = Depends(get_current_user),
     db: asyncpg.Connection = Depends(get_db),
 ):
     """
-    删除采集任务及其关联数据
+    删除采集任务及其关联数据（所有平台）
     """
     user_id = user_data.get("sub")
     company_id = user_data.get("company_id")
 
-    if platform == "ks":
-        result = await db.fetchrow(
-            """
-            SELECT id FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+    result = await db.fetchrow(
+        """
+        SELECT id, platforms FROM "CollectionTask"
+        WHERE id = $1 AND user_id = $2 AND company_id = $3
+        """,
+        task_id,
+        user_id,
+        company_id,
+    )
 
-        if not result:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not result:
+        raise HTTPException(status_code=404, detail="任务不存在")
 
-        async with db.transaction():
-            # 先删评论（直接用task_id删除，因为KSComment.task_id有外键指向CollectionTask）
+    platforms = result.get("platforms") or []
+
+    async with db.transaction():
+        if "xhs" in platforms:
+            await db.execute('DELETE FROM "XHSComment" WHERE task_id = $1', task_id)
+            await db.execute('DELETE FROM "XHSNote" WHERE task_id = $1', task_id)
+        if "ks" in platforms:
             await db.execute('DELETE FROM "KSComment" WHERE task_id = $1', task_id)
-            # 再删视频
             await db.execute('DELETE FROM "KSNote" WHERE task_id = $1', task_id)
-            # 最后删任务
-            await db.execute('DELETE FROM "CollectionTask" WHERE id = $1', task_id)
-    else:
-        result = await db.fetchrow(
-            """
-            SELECT id FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
-
-        if not result:
-            raise HTTPException(status_code=404, detail="任务不存在")
-
-        await db.execute('DELETE FROM "XHSComment" WHERE task_id = $1', task_id)
-        await db.execute('DELETE FROM "XHSNote" WHERE task_id = $1', task_id)
+        if "dy" in platforms:
+            await db.execute('DELETE FROM "DYComment" WHERE task_id = $1', task_id)
+            await db.execute('DELETE FROM "DYNote" WHERE task_id = $1', task_id)
         await db.execute('DELETE FROM "CollectionTask" WHERE id = $1', task_id)
 
     return {"message": "任务已删除"}
@@ -648,7 +532,7 @@ class PaginatedNotesResponse(BaseModel):
 @router.get("/tasks/{task_id}/notes", response_model=PaginatedNotesResponse)
 async def get_collected_notes(
     task_id: str,
-    platform: str = Query(..., description="平台: xhs/ks"),
+    platform: Optional[str] = Query(None, description="平台: xhs/ks，多个用逗号分隔"),
     page: int = 1,
     page_size: int = 20,
     user_data: dict = Depends(get_current_user),
@@ -660,104 +544,100 @@ async def get_collected_notes(
     user_id = user_data.get("sub")
     company_id = user_data.get("company_id")
 
-    if platform == "ks":
-        task = await db.fetchrow(
-            """
-            SELECT id FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+    task = await db.fetchrow(
+        """
+        SELECT id, platforms FROM "CollectionTask"
+        WHERE id = $1 AND user_id = $2 AND company_id = $3
+        """,
+        task_id,
+        user_id,
+        company_id,
+    )
 
-        if not task:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
 
-        total = await db.fetchval(
-            'SELECT COUNT(*) FROM "KSNote" WHERE task_id = $1',
-            task_id,
-        )
+    task_platforms = task.get("platforms") or []
 
-        page = max(1, page)
-        page_size = max(1, min(100, page_size))
-        offset = (page - 1) * page_size
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+    # Parse platform filter
+    platform_filter: List[str] = []
+    if platform:
+        platform_filter = [p.strip() for p in platform.split(",") if p.strip() in ("xhs", "ks", "dy")]
 
-        notes = await db.fetch(
-            """
-            SELECT id, title, description, type, liked_count, collected_count,
-                   comments_count, shared_count, forward_count, view_count, timestamp,
-                   user_nickname, user_kwai_id as user_red_id, user_avatar, collected_at
-            FROM "KSNote"
-            WHERE task_id = $1
-            ORDER BY collected_at DESC
-            LIMIT $2 OFFSET $3
-            """,
-            task_id,
-            page_size,
-            offset,
-        )
-
-        items = []
-        for n in notes:
-            note_dict = dict(n)
-            note_dict["user_red_id"] = note_dict.get("user_red_id")
-            items.append(CollectedNoteResponse(**note_dict))
-
-        return PaginatedNotesResponse(
-            items=items,
-            total=total,
-            page=page,
-            page_size=page_size,
-            total_pages=total_pages,
-        )
+    # Determine which platforms to query
+    if platform_filter:
+        platforms_to_query = [p for p in platform_filter if p in task_platforms or not task_platforms]
     else:
-        task = await db.fetchrow(
-            """
-            SELECT id FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+        platforms_to_query = task_platforms if task_platforms else ["xhs"]
 
-        if not task:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not platforms_to_query:
+        platforms_to_query = ["xhs"]
 
-        total = await db.fetchval(
-            'SELECT COUNT(*) FROM "XHSNote" WHERE task_id = $1',
-            task_id,
-        )
+    # Build UNION ALL query
+    all_notes = []
+    for p in platforms_to_query:
+        if p == "ks":
+            notes = await db.fetch(
+                """
+                SELECT id, title, description, type, liked_count, collected_count,
+                       comments_count, shared_count, forward_count, view_count, timestamp,
+                       user_nickname, user_kwai_id as user_red_id, user_avatar, collected_at,
+                       'ks' as platform
+                FROM "KSNote"
+                WHERE task_id = $1
+                ORDER BY collected_at DESC
+                """,
+                task_id,
+            )
+            all_notes.extend(notes)
+        elif p == "dy":
+            notes = await db.fetch(
+                """
+                SELECT id, title, description, type, liked_count, collected_count,
+                       comments_count, shared_count, forward_count, view_count, timestamp,
+                       user_nickname, user_sec_uid as user_red_id, user_avatar, collected_at,
+                       'dy' as platform
+                FROM "DYNote"
+                WHERE task_id = $1
+                ORDER BY collected_at DESC
+                """,
+                task_id,
+            )
+            all_notes.extend(notes)
+        else:
+            notes = await db.fetch(
+                """
+                SELECT id, title, description, type, liked_count, collected_count,
+                       comments_count, shared_count, 0 as forward_count, 0 as view_count, timestamp,
+                       user_nickname, user_red_id, user_avatar, collected_at,
+                       'xhs' as platform
+                FROM "XHSNote"
+                WHERE task_id = $1
+                ORDER BY collected_at DESC
+                """,
+                task_id,
+            )
+            all_notes.extend(notes)
 
-        page = max(1, page)
-        page_size = max(1, min(100, page_size))
-        offset = (page - 1) * page_size
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+    total = len(all_notes)
 
-        notes = await db.fetch(
-            """
-            SELECT id, title, description, type, liked_count, collected_count,
-                   comments_count, shared_count, timestamp, user_nickname,
-                   user_red_id, user_avatar, collected_at
-            FROM "XHSNote"
-            WHERE task_id = $1
-            ORDER BY collected_at DESC
-            LIMIT $2 OFFSET $3
-            """,
-            task_id,
-            page_size,
-            offset,
-        )
+    page = max(1, page)
+    page_size = max(1, min(100, page_size))
+    offset = (page - 1) * page_size
+    total_pages = (total + page_size - 1) // page_size if total > 0 else 1
 
-        return PaginatedNotesResponse(
-            items=[CollectedNoteResponse(**dict(n)) for n in notes],
-            total=total,
-            page=page,
-            page_size=page_size,
-            total_pages=total_pages,
-        )
+    # Apply pagination on combined results
+    paginated = all_notes[offset:offset + page_size]
+
+    items = [CollectedNoteResponse(**dict(n)) for n in paginated]
+
+    return PaginatedNotesResponse(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
 
 
 class PaginatedCommentsResponse(BaseModel):
@@ -771,7 +651,7 @@ class PaginatedCommentsResponse(BaseModel):
 @router.get("/tasks/{task_id}/comments", response_model=PaginatedCommentsResponse)
 async def get_collected_comments(
     task_id: str,
-    platform: str = Query(..., description="平台: xhs/ks"),
+    platform: Optional[str] = Query(None, description="平台: xhs/ks，多个用逗号分隔"),
     note_id: Optional[str] = None,
     page: int = 1,
     page_size: int = 20,
@@ -784,122 +664,116 @@ async def get_collected_comments(
     user_id = user_data.get("sub")
     company_id = user_data.get("company_id")
 
-    if platform == "ks":
-        task = await db.fetchrow(
-            """
-            SELECT id FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+    task = await db.fetchrow(
+        """
+        SELECT id, platforms FROM "CollectionTask"
+        WHERE id = $1 AND user_id = $2 AND company_id = $3
+        """,
+        task_id,
+        user_id,
+        company_id,
+    )
 
-        if not task:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
 
-        where_clause = "WHERE task_id = $1"
-        params: List[Any] = [task_id]
+    task_platforms = task.get("platforms") or []
 
-        if note_id:
-            where_clause += " AND note_id = $2"
-            params.append(note_id)
+    platform_filter: List[str] = []
+    if platform:
+        platform_filter = [p.strip() for p in platform.split(",") if p.strip() in ("xhs", "ks", "dy")]
 
-        total = await db.fetchval(
-            f'SELECT COUNT(*) FROM "KSComment" {where_clause}',
-            *params
-        )
-
-        page = max(1, page)
-        page_size = max(1, min(100, page_size))
-        offset = (page - 1) * page_size
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
-
-        limit_offset = len(params) + 1
-        query = f'''
-            SELECT id, note_id, parent_comment_id, content, like_count, sub_comment_count,
-                   time, user_nickname, user_kwai_id as user_red_id, user_avatar,
-                   target_user_nickname, target_user_kwai_id as target_user_red_id, collected_at
-            FROM "KSComment"
-            {where_clause}
-            ORDER BY collected_at DESC
-            LIMIT ${limit_offset} OFFSET ${limit_offset + 1}
-        '''
-        params.extend([page_size, offset])
-
-        comments = await db.fetch(query, *params)
-        items = []
-        for c in comments:
-            comment_dict = dict(c)
-            comment_dict["comment_type"] = 0
-            comment_dict["status"] = 0
-            comment_dict["hidden"] = False
-            items.append(CollectedCommentResponse(**comment_dict))
-
-        return PaginatedCommentsResponse(
-            items=items,
-            total=total,
-            page=page,
-            page_size=page_size,
-            total_pages=total_pages,
-        )
+    if platform_filter:
+        platforms_to_query = [p for p in platform_filter if p in task_platforms or not task_platforms]
     else:
-        task = await db.fetchrow(
-            """
-            SELECT id FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+        platforms_to_query = task_platforms if task_platforms else ["xhs"]
 
-        if not task:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not platforms_to_query:
+        platforms_to_query = ["xhs"]
 
-        where_clause = "WHERE task_id = $1"
-        params: List[Any] = [task_id]
+    note_filter = ""
+    note_params: List[Any] = [task_id]
+    if note_id:
+        note_filter = " AND note_id = $2"
+        note_params.append(note_id)
 
-        if note_id:
-            where_clause += " AND note_id = $2"
-            params.append(note_id)
+    all_comments = []
+    for p in platforms_to_query:
+        if p == "ks":
+            comments = await db.fetch(
+                f"""
+                SELECT id, note_id, parent_comment_id, content, like_count, sub_comment_count,
+                       time, user_nickname, user_kwai_id as user_red_id, user_avatar,
+                       target_user_nickname, target_user_kwai_id as target_user_red_id, collected_at,
+                       'ks' as platform
+                FROM "KSComment"
+                WHERE task_id = $1{note_filter}
+                ORDER BY collected_at DESC
+                """,
+                *note_params,
+            )
+            for c in comments:
+                cd = dict(c)
+                cd["comment_type"] = 0
+                cd["status"] = 0
+                cd["hidden"] = False
+                all_comments.append(cd)
+        elif p == "dy":
+            comments = await db.fetch(
+                f"""
+                SELECT id, note_id, parent_comment_id, content, like_count, sub_comment_count,
+                       time, user_nickname, user_sec_uid as user_red_id, user_avatar,
+                       target_user_nickname, '' as target_user_red_id, collected_at,
+                       'dy' as platform
+                FROM "DYComment"
+                WHERE task_id = $1{note_filter}
+                ORDER BY collected_at DESC
+                """,
+                *note_params,
+            )
+            for c in comments:
+                cd = dict(c)
+                cd["comment_type"] = 0
+                cd["status"] = 0
+                cd["hidden"] = False
+                all_comments.append(cd)
+        else:
+            comments = await db.fetch(
+                f"""
+                SELECT id, note_id, parent_comment_id, content, like_count, sub_comment_count,
+                       comment_type, time, status, hidden, user_nickname, user_red_id,
+                       user_avatar, target_user_nickname, target_user_red_id, collected_at,
+                       'xhs' as platform
+                FROM "XHSComment"
+                WHERE task_id = $1{note_filter}
+                ORDER BY collected_at DESC
+                """,
+                *note_params,
+            )
+            all_comments.extend([dict(c) for c in comments])
 
-        total = await db.fetchval(
-            f'SELECT COUNT(*) FROM "XHSComment" {where_clause}',
-            *params
-        )
+    total = len(all_comments)
 
-        page = max(1, page)
-        page_size = max(1, min(100, page_size))
-        offset = (page - 1) * page_size
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+    page = max(1, page)
+    page_size = max(1, min(100, page_size))
+    offset = (page - 1) * page_size
+    total_pages = (total + page_size - 1) // page_size if total > 0 else 1
 
-        limit_offset = len(params) + 1
-        query = f'''
-            SELECT id, note_id, parent_comment_id, content, like_count, sub_comment_count,
-                   comment_type, time, status, hidden, user_nickname, user_red_id,
-                   user_avatar, target_user_nickname, target_user_red_id, collected_at
-            FROM "XHSComment"
-            {where_clause}
-            ORDER BY collected_at DESC
-            LIMIT ${limit_offset} OFFSET ${limit_offset + 1}
-        '''
-        params.extend([page_size, offset])
+    paginated = all_comments[offset:offset + page_size]
 
-        comments = await db.fetch(query, *params)
-        return PaginatedCommentsResponse(
-            items=[CollectedCommentResponse(**dict(c)) for c in comments],
-            total=total,
-            page=page,
-            page_size=page_size,
-            total_pages=total_pages,
-        )
+    return PaginatedCommentsResponse(
+        items=[CollectedCommentResponse(**c) for c in paginated],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
 
 
 @router.get("/tasks/{task_id}/users", response_model=PaginatedUsersResponse)
 async def get_collected_users(
     task_id: str,
-    platform: str = Query(..., description="平台: xhs/ks"),
+    platform: Optional[str] = Query(None, description="平台: xhs/ks，多个用逗号分隔"),
     page: int = 1,
     page_size: int = 20,
     user_data: dict = Depends(get_current_user),
@@ -911,202 +785,223 @@ async def get_collected_users(
     user_id = user_data.get("sub")
     company_id = user_data.get("company_id")
 
-    if platform == "ks":
-        task = await db.fetchrow(
-            """
-            SELECT id FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+    task = await db.fetchrow(
+        """
+        SELECT id, platforms FROM "CollectionTask"
+        WHERE id = $1 AND user_id = $2 AND company_id = $3
+        """,
+        task_id,
+        user_id,
+        company_id,
+    )
 
-        if not task:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
 
-        total = await db.fetchval(
-            """
-            SELECT COUNT(DISTINCT c.user_nickname || '-' || c.user_kwai_id)
-            FROM "KSComment" c
-            WHERE c.task_id = $1
-            """,
-            task_id,
-        )
+    task_platforms = task.get("platforms") or []
 
-        page = max(1, page)
-        page_size = max(1, min(100, page_size))
-        offset = (page - 1) * page_size
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+    platform_filter: List[str] = []
+    if platform:
+        platform_filter = [p.strip() for p in platform.split(",") if p.strip() in ("xhs", "ks", "dy")]
 
-        results = await db.fetch(
-            """
-            SELECT
-                u.userid,
-                u.kwai_id as red_id,
-                u.nickname,
-                u.avatar,
-                u.gender,
-                u."desc" as desc,
-                COALESCE(u.location, '') as location,
-                COALESCE(u.ip_location, '') as ip_location,
-                COALESCE(u.follows, 0) as follows,
-                u.fans,
-                COALESCE(u.liked, 0) as liked,
-                COALESCE(u.collected, 0) as collected,
-                COALESCE(u.ndiscovery, 0) as ndiscovery,
-                COALESCE(u.red_official_verified, false) as red_official_verified,
-                u.collected_at as user_collected_at,
-                n.id as note_id,
-                n.title as note_title,
-                COALESCE(LEFT(n.description, 8), '') || '...' as note_content,
-                n.description as note_content_full,
-                '' as note_link,
-                c.id as comment_id,
-                c.content as comment_content,
-                c.like_count as comment_like_count,
-                c.time as comment_time,
-                c.parent_comment_id,
-                pc.content as parent_comment_content,
-                c.collected_at,
-                '快手' as platform,
-                '' as phone,
-                '' as wechat,
-                '' as email
-            FROM "KSComment" c
-            INNER JOIN "KSNote" n ON n.id = c.note_id
-            LEFT JOIN "KSUser" u ON u.userid = c.user_kwai_id
-            LEFT JOIN "KSComment" pc ON pc.id = c.parent_comment_id
-            WHERE c.task_id = $1
-            ORDER BY c.collected_at DESC
-            LIMIT $2 OFFSET $3
-            """,
-            task_id,
-            page_size,
-            offset,
-        )
-
-        items = []
-        for r in results:
-            row = dict(r)
-            if row.get('parent_comment_content') is None:
-                row['parent_comment_content'] = ''
-            if row.get('userid') is None:
-                row['userid'] = row.get('user_nickname', '')
-            if row.get('red_official_verified') is None:
-                row['red_official_verified'] = False
-            items.append(CollectedUserDetailResponse(**row))
-
-        return PaginatedUsersResponse(
-            items=items,
-            total=total,
-            page=page,
-            page_size=page_size,
-            total_pages=total_pages,
-        )
+    if platform_filter:
+        platforms_to_query = [p for p in platform_filter if p in task_platforms or not task_platforms]
     else:
-        task = await db.fetchrow(
-            """
-            SELECT id FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+        platforms_to_query = task_platforms if task_platforms else ["xhs"]
 
-        if not task:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not platforms_to_query:
+        platforms_to_query = ["xhs"]
 
-        total = await db.fetchval(
-            """
-            SELECT COUNT(*) FROM (
-                SELECT DISTINCT c.user_nickname, c.user_red_id
-                FROM "XHSComment" c
+    all_results = []
+    for p in platforms_to_query:
+        if p == "ks":
+            results = await db.fetch(
+                """
+                SELECT
+                    u.userid,
+                    u.kwai_id as red_id,
+                    u.nickname,
+                    u.avatar,
+                    u.gender,
+                    u."desc" as desc,
+                    COALESCE(u.location, '') as location,
+                    COALESCE(u.ip_location, '') as ip_location,
+                    COALESCE(u.follows, 0) as follows,
+                    u.fans,
+                    COALESCE(u.liked, 0) as liked,
+                    COALESCE(u.collected, 0) as collected,
+                    COALESCE(u.ndiscovery, 0) as ndiscovery,
+                    COALESCE(u.red_official_verified, false) as red_official_verified,
+                    u.collected_at as user_collected_at,
+                    n.id as note_id,
+                    n.title as note_title,
+                    COALESCE(LEFT(n.description, 8), '') || '...' as note_content,
+                    n.description as note_content_full,
+                    'https://www.kuaishou.com/short-video/' || n.id as note_link,
+                    c.id as comment_id,
+                    c.content as comment_content,
+                    c.like_count as comment_like_count,
+                    TO_CHAR(to_timestamp(c.time) + INTERVAL '8 hours', 'YYYY/MM/DD HH24:MI:SS') as comment_time,
+                    c.parent_comment_id,
+                    pc.content as parent_comment_content,
+                    c.collected_at,
+                    '快手' as platform,
+                    '' as phone,
+                    '' as wechat,
+                    '' as email
+                FROM "KSComment" c
+                INNER JOIN "KSNote" n ON n.id = c.note_id
+                LEFT JOIN "KSUser" u ON u.userid = c.user_kwai_id
+                LEFT JOIN "KSComment" pc ON pc.id = c.parent_comment_id
                 WHERE c.task_id = $1
-            ) AS sub
-            """,
-            task_id,
-        )
+                ORDER BY c.collected_at DESC
+                """,
+                task_id,
+            )
+            for r in results:
+                row = dict(r)
+                if row.get('parent_comment_content') is None:
+                    row['parent_comment_content'] = ''
+                if row.get('userid') is None:
+                    row['userid'] = row.get('user_nickname', '')
+                if row.get('red_official_verified') is None:
+                    row['red_official_verified'] = False
+                all_results.append(row)
+        elif p == "dy":
+            results = await db.fetch(
+                """
+                SELECT
+                    u.uid as userid,
+                    u.sec_uid,
+                    u.nickname,
+                    COALESCE(u.short_id, '') as red_id,
+                    u.avatar,
+                    u.gender,
+                    u.signature as desc,
+                    COALESCE(u.province, '') || COALESCE(u.city, '') as location,
+                    '' as ip_location,
+                    COALESCE(u.follows, 0) as follows,
+                    COALESCE(u.fans, 0) as fans,
+                    COALESCE(u.liked, 0) as liked,
+                    COALESCE(u.video_count, 0) as collected,
+                    0 as ndiscovery,
+                    COALESCE(u.verified, false) as red_official_verified,
+                    u.collected_at as user_collected_at,
+                    n.id as note_id,
+                    n.title as note_title,
+                    COALESCE(LEFT(n.description, 8), '') || '...' as note_content,
+                    n.description as note_content_full,
+                    'https://www.douyin.com/video/' || n.id as note_link,
+                    c.id as comment_id,
+                    c.content as comment_content,
+                    c.like_count as comment_like_count,
+                    TO_CHAR(to_timestamp(c.time) + INTERVAL '8 hours', 'YYYY/MM/DD HH24:MI:SS') as comment_time,
+                    c.parent_comment_id,
+                    pc.content as parent_comment_content,
+                    c.collected_at,
+                    '抖音' as platform,
+                    '' as phone,
+                    '' as wechat,
+                    '' as email
+                FROM "DYComment" c
+                INNER JOIN "DYNote" n ON n.id = c.note_id
+                LEFT JOIN "DYUser" u ON u.sec_uid = c.user_sec_uid
+                LEFT JOIN "DYComment" pc ON pc.id = c.parent_comment_id
+                WHERE c.task_id = $1
+                ORDER BY c.collected_at DESC
+                """,
+                task_id,
+            )
+            for r in results:
+                row = dict(r)
+                if row.get('parent_comment_content') is None:
+                    row['parent_comment_content'] = ''
+                if row.get('userid') is None:
+                    row['userid'] = row.get('user_nickname', '')
+                if row.get('red_official_verified') is None:
+                    row['red_official_verified'] = False
+                all_results.append(row)
+        else:
+            results = await db.fetch(
+                """
+                SELECT
+                    u.userid,
+                    u.nickname,
+                    u.red_id,
+                    u.avatar,
+                    u.gender,
+                    u.desc,
+                    u.location,
+                    u.ip_location,
+                    u.follows,
+                    u.fans,
+                    u.liked,
+                    u.collected,
+                    u.ndiscovery,
+                    u.red_official_verified,
+                    u.collected_at as user_collected_at,
+                    n.id as note_id,
+                    n.title as note_title,
+                    COALESCE(LEFT(n.description, 8), '') || '...' as note_content,
+                    'https://www.xiaohongshu.com/discovery/item/' || n.id as note_link,
+                    n.description as note_content_full,
+                    c.id as comment_id,
+                    c.content as comment_content,
+                    c.like_count as comment_like_count,
+                    TO_CHAR(to_timestamp(c.time) + INTERVAL '8 hours', 'YYYY/MM/DD HH24:MI:SS') as comment_time,
+                    c.parent_comment_id,
+                    pc.content as parent_comment_content,
+                    COALESCE(pc.content, '') as phone,
+                    COALESCE(pc.content, '') as wechat,
+                    COALESCE(pc.content, '') as email,
+                    c.collected_at,
+                    '小红书' as platform
+                FROM "XHSComment" c
+                INNER JOIN "XHSNote" n ON n.id = c.note_id
+                LEFT JOIN "XHSUser" u ON u.red_id = c.user_red_id
+                LEFT JOIN "XHSComment" pc ON pc.id = c.parent_comment_id
+                WHERE c.task_id = $1
+                ORDER BY c.collected_at DESC
+                """,
+                task_id,
+            )
+            for r in results:
+                row = dict(r)
+                if row.get('parent_comment_content') is None:
+                    row['parent_comment_content'] = ''
+                if row.get('userid') is None:
+                    row['userid'] = row.get('user_nickname', '')
+                if row.get('red_official_verified') is None:
+                    row['red_official_verified'] = False
+                if row.get('note_link') is None:
+                    row['note_link'] = ''
+                all_results.append(row)
 
-        page = max(1, page)
-        page_size = max(1, min(100, page_size))
-        offset = (page - 1) * page_size
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+    total = len(all_results)
 
-        results = await db.fetch(
-            """
-            SELECT
-                u.userid,
-                u.nickname,
-                u.red_id,
-                u.avatar,
-                u.gender,
-                u.desc,
-                u.location,
-                u.ip_location,
-                u.follows,
-                u.fans,
-                u.liked,
-                u.collected,
-                u.ndiscovery,
-                u.red_official_verified,
-                u.collected_at as user_collected_at,
-                n.id as note_id,
-                n.title as note_title,
-                COALESCE(LEFT(n.description, 8), '') || '...' as note_content,
-                'https://www.xiaohongshu.com/discovery/item/' || n.id as note_link,
-                n.description as note_content_full,
-                c.id as comment_id,
-                c.content as comment_content,
-                c.like_count as comment_like_count,
-                c.time as comment_time,
-                c.parent_comment_id,
-                pc.content as parent_comment_content,
-                COALESCE(pc.content, '') as phone,
-                COALESCE(pc.content, '') as wechat,
-                COALESCE(pc.content, '') as email,
-                c.collected_at,
-                '小红书' as platform
-            FROM "XHSComment" c
-            INNER JOIN "XHSNote" n ON n.id = c.note_id
-            LEFT JOIN "XHSUser" u ON u.red_id = c.user_red_id
-            LEFT JOIN "XHSComment" pc ON pc.id = c.parent_comment_id
-            WHERE c.task_id = $1
-            ORDER BY c.collected_at DESC
-            LIMIT $2 OFFSET $3
-            """,
-            task_id,
-            page_size,
-            offset,
-        )
+    # 按collected_at时间倒序排序（跨平台）
+    all_results.sort(key=lambda x: x.get('collected_at') or '', reverse=True)
 
-        items = []
-        for r in results:
-            row = dict(r)
-            if row.get('parent_comment_content') is None:
-                row['parent_comment_content'] = ''
-            if row.get('userid') is None:
-                row['userid'] = row.get('user_nickname', '')
-            if row.get('red_official_verified') is None:
-                row['red_official_verified'] = False
-            if row.get('note_link') is None:
-                row['note_link'] = ''
-            items.append(CollectedUserDetailResponse(**row))
+    page = max(1, page)
+    page_size = max(1, min(100, page_size))
+    offset = (page - 1) * page_size
+    total_pages = (total + page_size - 1) // page_size if total > 0 else 1
 
-        return PaginatedUsersResponse(
-            items=items,
-            total=total,
-            page=page,
-            page_size=page_size,
-            total_pages=total_pages,
-        )
+    paginated = all_results[offset:offset + page_size]
+
+    return PaginatedUsersResponse(
+        items=[CollectedUserDetailResponse(**r) for r in paginated],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
 
 
 @router.get("/tasks/{task_id}/data")
 async def get_collection_data(
     task_id: str,
-    platform: str = Query(..., description="平台: xhs/ks"),
+    platform: Optional[str] = Query(None, description="平台: xhs/ks，多个用逗号分隔"),
     user_data: dict = Depends(get_current_user),
     db: asyncpg.Connection = Depends(get_db),
 ):
@@ -1116,134 +1011,175 @@ async def get_collection_data(
     user_id = user_data.get("sub")
     company_id = user_data.get("company_id")
 
-    if platform == "ks":
-        task = await db.fetchrow(
-            """
-            SELECT id, keyword, status, progress, total_notes,
-                   collected_notes, collected_comments, error_msg, created_at
-            FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+    task = await db.fetchrow(
+        """
+        SELECT id, keyword, total_notes,
+               collected_notes, collected_comments, error_msg, platforms,
+               xhs_status, ks_status, xhs_progress, ks_progress, created_at
+        FROM "CollectionTask"
+        WHERE id = $1 AND user_id = $2 AND company_id = $3
+        """,
+        task_id,
+        user_id,
+        company_id,
+    )
 
-        if not task:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
 
-        notes = await db.fetch(
-            """
-            SELECT id, title, description, type, liked_count, collected_count,
-                   comments_count, shared_count, view_count, timestamp,
-                   user_nickname, user_kwai_id, user_avatar, collected_at
-            FROM "KSNote"
-            WHERE task_id = $1
-            ORDER BY collected_at DESC
-            """,
-            task_id,
-        )
+    task_platforms = task.get("platforms") or []
 
-        comments = await db.fetch(
-            """
-            SELECT id, note_id, parent_comment_id, content, like_count, sub_comment_count,
-                   time, user_nickname, user_kwai_id, user_avatar,
-                   target_user_nickname, target_user_kwai_id, collected_at
-            FROM "KSComment"
-            WHERE task_id = $1
-            ORDER BY time ASC
-            """,
-            task_id,
-        )
+    platform_filter: List[str] = []
+    if platform:
+        platform_filter = [p.strip() for p in platform.split(",") if p.strip() in ("xhs", "ks", "dy")]
 
-        users = await db.fetch(
-            """
-            SELECT DISTINCT u.userid, u.kwai_id, u.nickname, u.avatar, u.gender,
-                   u."desc", u.fans, u.follows, u.red_official_verified, u.collected_at
-            FROM "KSUser" u
-            INNER JOIN "KSNote" n ON n.user_id = u.userid
-            WHERE n.task_id = $1
-            ORDER BY u.collected_at DESC
-            """,
-            task_id,
-        )
-
-        return {
-            "task": dict(task),
-            "notes": [dict(n) for n in notes],
-            "comments": [dict(c) for c in comments],
-            "users": [dict(u) for u in users],
-            "summary": {
-                "total_notes": len(notes),
-                "total_comments": len(comments),
-                "total_users": len(users),
-            },
-        }
+    if platform_filter:
+        platforms_to_query = [p for p in platform_filter if p in task_platforms or not task_platforms]
     else:
-        task = await db.fetchrow(
-            """
-            SELECT id, keyword, status, progress, total_notes,
-                   collected_notes, collected_comments, error_msg, created_at
-            FROM "CollectionTask"
-            WHERE id = $1 AND user_id = $2 AND company_id = $3
-            """,
-            task_id,
-            user_id,
-            company_id,
-        )
+        platforms_to_query = task_platforms if task_platforms else ["xhs"]
 
-        if not task:
-            raise HTTPException(status_code=404, detail="任务不存在")
+    if not platforms_to_query:
+        platforms_to_query = ["xhs"]
 
-        notes = await db.fetch(
-            """
-            SELECT id, title, description, type, liked_count, collected_count,
-                   comments_count, shared_count, timestamp, user_nickname,
-                   user_red_id, user_avatar, images_list, tag_info, collected_at
-            FROM "XHSNote"
-            WHERE task_id = $1
-            ORDER BY collected_at DESC
-            """,
-            task_id,
-        )
+    all_notes = []
+    all_comments = []
+    all_users = []
 
-        comments = await db.fetch(
-            """
-            SELECT id, note_id, parent_comment_id, content, like_count, sub_comment_count,
-                   comment_type, time, status, hidden, user_nickname, user_red_id,
-                   user_avatar, target_user_nickname, target_user_red_id, collected_at
-            FROM "XHSComment"
-            WHERE task_id = $1
-            ORDER BY time ASC
-            """,
-            task_id,
-        )
+    for p in platforms_to_query:
+        if p == "ks":
+            notes = await db.fetch(
+                """
+                SELECT id, title, description, type, liked_count, collected_count,
+                       comments_count, shared_count, view_count, timestamp,
+                       user_nickname, user_kwai_id, user_avatar, collected_at,
+                       'ks' as platform
+                FROM "KSNote"
+                WHERE task_id = $1
+                ORDER BY collected_at DESC
+                """,
+                task_id,
+            )
+            comments = await db.fetch(
+                """
+                SELECT id, note_id, parent_comment_id, content, like_count, sub_comment_count,
+                       time, user_nickname, user_kwai_id, user_avatar,
+                       target_user_nickname, target_user_kwai_id, collected_at,
+                       'ks' as platform
+                FROM "KSComment"
+                WHERE task_id = $1
+                ORDER BY time ASC
+                """,
+                task_id,
+            )
+            users = await db.fetch(
+                """
+                SELECT DISTINCT u.userid, u.kwai_id, u.nickname, u.avatar, u.gender,
+                       u."desc", u.fans, u.follows, u.red_official_verified, u.collected_at,
+                       'ks' as platform
+                FROM "KSUser" u
+                INNER JOIN "KSNote" n ON n.user_id = u.userid
+                WHERE n.task_id = $1
+                ORDER BY u.collected_at DESC
+                """,
+                task_id,
+            )
+            all_notes.extend([dict(n) for n in notes])
+            all_comments.extend([dict(c) for c in comments])
+            all_users.extend([dict(u) for u in users])
+        elif p == "dy":
+            notes = await db.fetch(
+                """
+                SELECT id, title, description, type, liked_count, collected_count,
+                       comments_count, shared_count, view_count, timestamp,
+                       user_nickname, user_sec_uid, user_avatar, collected_at,
+                       'dy' as platform
+                FROM "DYNote"
+                WHERE task_id = $1
+                ORDER BY collected_at DESC
+                """,
+                task_id,
+            )
+            comments = await db.fetch(
+                """
+                SELECT id, note_id, parent_comment_id, content, like_count, sub_comment_count,
+                       time, user_nickname, user_sec_uid, user_avatar,
+                       target_user_nickname, '' as target_user_kwai_id, collected_at,
+                       'dy' as platform
+                FROM "DYComment"
+                WHERE task_id = $1
+                ORDER BY time ASC
+                """,
+                task_id,
+            )
+            users = await db.fetch(
+                """
+                SELECT DISTINCT u.uid as userid, u.sec_uid, u.nickname, u.avatar, u.gender,
+                       u.signature as desc, u.fans, u.follows, u.verified as red_official_verified, u.collected_at,
+                       'dy' as platform
+                FROM "DYUser" u
+                INNER JOIN "DYNote" n ON n.user_sec_uid = u.sec_uid
+                WHERE n.task_id = $1
+                ORDER BY u.collected_at DESC
+                """,
+                task_id,
+            )
+            all_notes.extend([dict(n) for n in notes])
+            all_comments.extend([dict(c) for c in comments])
+            all_users.extend([dict(u) for u in users])
+        else:
+            notes = await db.fetch(
+                """
+                SELECT id, title, description, type, liked_count, collected_count,
+                       comments_count, shared_count, timestamp, user_nickname,
+                       user_red_id, user_avatar, images_list, tag_info, collected_at,
+                       'xhs' as platform
+                FROM "XHSNote"
+                WHERE task_id = $1
+                ORDER BY collected_at DESC
+                """,
+                task_id,
+            )
+            comments = await db.fetch(
+                """
+                SELECT id, note_id, parent_comment_id, content, like_count, sub_comment_count,
+                       comment_type, time, status, hidden, user_nickname, user_red_id,
+                       user_avatar, target_user_nickname, target_user_red_id, collected_at,
+                       'xhs' as platform
+                FROM "XHSComment"
+                WHERE task_id = $1
+                ORDER BY time ASC
+                """,
+                task_id,
+            )
+            users = await db.fetch(
+                """
+                SELECT DISTINCT u.userid, u.nickname, u.red_id, u.avatar, u.gender,
+                       u.desc, u.location, u.ip_location, u.follows, u.fans,
+                       u.liked, u.collected, u.ndiscovery, u.red_official_verified,
+                       u.red_club, u.red_club_level, u.tags, u.interactions, u.collected_at,
+                       'xhs' as platform
+                FROM "XHSUser" u
+                INNER JOIN "XHSNote" n ON n.user_id = u.userid
+                WHERE n.task_id = $1
+                ORDER BY u.collected_at DESC
+                """,
+                task_id,
+            )
+            all_notes.extend([dict(n) for n in notes])
+            all_comments.extend([dict(c) for c in comments])
+            all_users.extend([dict(u) for u in users])
 
-        users = await db.fetch(
-            """
-            SELECT DISTINCT u.userid, u.nickname, u.red_id, u.avatar, u.gender,
-                   u.desc, u.location, u.ip_location, u.follows, u.fans,
-                   u.liked, u.collected, u.ndiscovery, u.red_official_verified,
-                   u.red_club, u.red_club_level, u.tags, u.interactions, u.collected_at
-            FROM "XHSUser" u
-            INNER JOIN "XHSNote" n ON n.user_id = u.userid
-            WHERE n.task_id = $1
-            ORDER BY u.collected_at DESC
-            """,
-            task_id,
-        )
-
-        return {
-            "task": dict(task),
-            "notes": [dict(n) for n in notes],
-            "comments": [dict(c) for c in comments],
-            "users": [dict(u) for u in users],
-            "summary": {
-                "total_notes": len(notes),
-                "total_comments": len(comments),
-                "total_users": len(users),
-            },
-        }
+    return {
+        "task": dict(task),
+        "notes": all_notes,
+        "comments": all_comments,
+        "users": all_users,
+        "summary": {
+            "total_notes": len(all_notes),
+            "total_comments": len(all_comments),
+            "total_users": len(all_users),
+        },
+    }
 
 
 @router.get("/latest-task-with-results")
@@ -1261,11 +1197,12 @@ async def get_latest_task_with_results(
     if platform == "ks":
         task = await db.fetchrow(
             """
-            SELECT id, keyword, sort, note_type, note_time, status, progress,
-                   total_notes, collected_notes, collected_comments, error_msg, created_at
+            SELECT id, keyword, sort, note_type, note_time,
+                   total_notes, collected_notes, collected_comments, error_msg,
+                   platforms, xhs_status, ks_status, xhs_progress, ks_progress, created_at
             FROM "CollectionTask"
-            WHERE user_id = $1 AND company_id = $2
-              AND (status = 'COMPLETED' OR collected_notes > 0)
+            WHERE user_id = $1 AND company_id = $2 AND platforms && ARRAY['ks']
+              AND (ks_status = 'COMPLETED' OR collected_notes > 0)
             ORDER BY created_at DESC
             LIMIT 1
             """,
@@ -1290,10 +1227,8 @@ async def get_latest_task_with_results(
             task_id,
         )
 
-        task_dict = dict(task)
-        task_dict["platform"] = "ks"
         return {
-            "task": CollectionTaskResponse(**task_dict),
+            "task": CollectionTaskResponse(**dict(task)),
             "notes": None,
             "summary": {
                 "total_notes": total_notes,
@@ -1304,11 +1239,12 @@ async def get_latest_task_with_results(
     elif platform == "xhs":
         task = await db.fetchrow(
             """
-            SELECT id, keyword, sort, note_type, note_time, status, progress,
-                   total_notes, collected_notes, collected_comments, error_msg, created_at
+            SELECT id, keyword, sort, note_type, note_time,
+                   total_notes, collected_notes, collected_comments, error_msg,
+                   platforms, xhs_status, ks_status, xhs_progress, ks_progress, created_at
             FROM "CollectionTask"
-            WHERE user_id = $1 AND company_id = $2
-              AND (status = 'COMPLETED' OR collected_notes > 0)
+            WHERE user_id = $1 AND company_id = $2 AND platforms && ARRAY['xhs']
+              AND (xhs_status = 'COMPLETED' OR collected_notes > 0)
             ORDER BY created_at DESC
             LIMIT 1
             """,
@@ -1346,11 +1282,11 @@ async def get_latest_task_with_results(
         # 先查小红书
         xhs_task = await db.fetchrow(
             """
-            SELECT id, keyword, sort, note_type, note_time, status, progress,
+            SELECT id, keyword, sort, note_type, note_time,
                    total_notes, collected_notes, collected_comments, error_msg, created_at
             FROM "CollectionTask"
-            WHERE user_id = $1 AND company_id = $2
-              AND (status = 'COMPLETED' OR collected_notes > 0)
+            WHERE user_id = $1 AND company_id = $2 AND platforms && ARRAY['ks']
+              AND (ks_status = 'COMPLETED' OR collected_notes > 0)
             ORDER BY created_at DESC
             LIMIT 1
             """,
@@ -1360,11 +1296,11 @@ async def get_latest_task_with_results(
 
         ks_task = await db.fetchrow(
             """
-            SELECT id, keyword, sort, note_type, note_time, status, progress,
+            SELECT id, keyword, sort, note_type, note_time,
                    total_notes, collected_notes, collected_comments, error_msg, created_at
             FROM "CollectionTask"
-            WHERE user_id = $1 AND company_id = $2
-              AND (status = 'COMPLETED' OR collected_notes > 0)
+            WHERE user_id = $1 AND company_id = $2 AND platforms && ARRAY['ks']
+              AND (ks_status = 'COMPLETED' OR collected_notes > 0)
             ORDER BY created_at DESC
             LIMIT 1
             """,
@@ -1438,7 +1374,7 @@ async def get_collection_stats(
 
     # ===== 小红书统计 =====
     xhs_total_tasks = await db.fetchval(
-        '''SELECT COUNT(*) FROM "CollectionTask" WHERE user_id = $1 AND company_id = $2 AND platform = 'xhs' ''',
+        '''SELECT COUNT(*) FROM "CollectionTask" WHERE user_id = $1 AND company_id = $2 AND platforms && ARRAY['xhs']''',
         user_id, company_id,
     )
 
@@ -1448,7 +1384,7 @@ async def get_collection_stats(
         FROM "XHSUser" u
         INNER JOIN "XHSComment" c ON c.user_nickname = u.nickname AND c.user_red_id = u.red_id
         INNER JOIN "CollectionTask" t ON t.id = c.task_id
-        WHERE t.user_id = $1 AND t.company_id = $2 AND t.platform = 'xhs'
+        WHERE t.user_id = $1 AND t.company_id = $2 AND t.platforms && ARRAY['xhs']
         ''',
         user_id, company_id,
     )
@@ -1458,20 +1394,20 @@ async def get_collection_stats(
         SELECT COUNT(*)
         FROM "XHSComment" c
         INNER JOIN "CollectionTask" t ON t.id = c.task_id
-        WHERE t.user_id = $1 AND t.company_id = $2 AND t.platform = 'xhs'
+        WHERE t.user_id = $1 AND t.company_id = $2 AND t.platforms && ARRAY['xhs']
           AND c.collected_at >= CURRENT_DATE
         ''',
         user_id, company_id,
     )
 
     xhs_pending_count = await db.fetchval(
-        '''SELECT COUNT(*) FROM "CollectionTask" WHERE user_id = $1 AND company_id = $2 AND platform = 'xhs' AND status IN ('RUNNING', 'PENDING')''',
+        '''SELECT COUNT(*) FROM "CollectionTask" WHERE user_id = $1 AND company_id = $2 AND platforms && ARRAY['xhs'] AND xhs_status IN ('RUNNING', 'PENDING')''',
         user_id, company_id,
     )
 
     # ===== 快手统计 =====
     ks_total_tasks = await db.fetchval(
-        '''SELECT COUNT(*) FROM "CollectionTask" WHERE user_id = $1 AND company_id = $2 AND platform = 'ks' ''',
+        '''SELECT COUNT(*) FROM "CollectionTask" WHERE user_id = $1 AND company_id = $2 AND platforms && ARRAY['ks']''',
         user_id, company_id,
     )
 
@@ -1481,7 +1417,7 @@ async def get_collection_stats(
         FROM "KSUser" u
         INNER JOIN "KSComment" c ON c.user_nickname = u.nickname AND c.user_kwai_id = u.kwai_id
         INNER JOIN "CollectionTask" t ON t.id = c.task_id
-        WHERE t.user_id = $1 AND t.company_id = $2 AND t.platform = 'ks'
+        WHERE t.user_id = $1 AND t.company_id = $2 AND t.platforms && ARRAY['ks']
         ''',
         user_id, company_id,
     )
@@ -1491,14 +1427,14 @@ async def get_collection_stats(
         SELECT COUNT(*)
         FROM "KSComment" c
         INNER JOIN "CollectionTask" t ON t.id = c.task_id
-        WHERE t.user_id = $1 AND t.company_id = $2 AND t.platform = 'ks'
+        WHERE t.user_id = $1 AND t.company_id = $2 AND t.platforms && ARRAY['ks']
           AND c.collected_at >= CURRENT_DATE
         ''',
         user_id, company_id,
     )
 
     ks_pending_count = await db.fetchval(
-        '''SELECT COUNT(*) FROM "CollectionTask" WHERE user_id = $1 AND company_id = $2 AND platform = 'ks' AND status IN ('RUNNING', 'PENDING')''',
+        '''SELECT COUNT(*) FROM "CollectionTask" WHERE user_id = $1 AND company_id = $2 AND platforms && ARRAY['ks'] AND ks_status IN ('RUNNING', 'PENDING')''',
         user_id, company_id,
     )
 
@@ -1523,9 +1459,9 @@ async def get_collection_stats(
     yesterday_new = await db.fetchval(
         '''
         SELECT COUNT(*) FROM (
-            SELECT c.id FROM "XHSComment" c INNER JOIN "CollectionTask" t ON t.id = c.task_id WHERE t.user_id = $1 AND t.company_id = $2 AND t.platform = 'xhs' AND c.collected_at >= CURRENT_DATE - INTERVAL '1 day' AND c.collected_at < CURRENT_DATE
+            SELECT c.id FROM "XHSComment" c INNER JOIN "CollectionTask" t ON t.id = c.task_id WHERE t.user_id = $1 AND t.company_id = $2 AND t.platforms && ARRAY['xhs'] AND c.collected_at >= CURRENT_DATE - INTERVAL '1 day' AND c.collected_at < CURRENT_DATE
             UNION ALL
-            SELECT c.id FROM "KSComment" c INNER JOIN "CollectionTask" t ON t.id = c.task_id WHERE t.user_id = $1 AND t.company_id = $2 AND t.platform = 'ks' AND c.collected_at >= CURRENT_DATE - INTERVAL '1 day' AND c.collected_at < CURRENT_DATE
+            SELECT c.id FROM "KSComment" c INNER JOIN "CollectionTask" t ON t.id = c.task_id WHERE t.user_id = $1 AND t.company_id = $2 AND t.platforms && ARRAY['ks'] AND c.collected_at >= CURRENT_DATE - INTERVAL '1 day' AND c.collected_at < CURRENT_DATE
         ) AS combined
         ''',
         user_id, company_id,
@@ -1536,7 +1472,7 @@ async def get_collection_stats(
         '''
         SELECT COUNT(*) FROM "CollectionTask"
         WHERE user_id = $1 AND company_id = $2
-          AND status IN ('RUNNING', 'PENDING')
+          AND (xhs_status IN ('RUNNING', 'PENDING') OR ks_status IN ('RUNNING', 'PENDING'))
           AND created_at >= CURRENT_DATE - INTERVAL '1 day'
           AND created_at < CURRENT_DATE
         ''',
@@ -1571,6 +1507,7 @@ async def get_collection_stats(
 class CollectionResultItem(BaseModel):
     id: str
     type: str
+    platform: Optional[str] = None
     note_id: Optional[str] = None
     note_title: Optional[str] = None
     note_content: Optional[str] = None
@@ -1579,14 +1516,16 @@ class CollectionResultItem(BaseModel):
     note_comments_count: Optional[int] = 0
     note_user_nickname: Optional[str] = None
     note_user_red_id: Optional[str] = None
+    note_user_avatar: Optional[str] = None
     note_link: Optional[str] = None
     note_timestamp: Optional[int] = None
     comment_id: Optional[str] = None
     comment_content: Optional[str] = None
     comment_like_count: Optional[int] = 0
-    comment_time: Optional[int] = None
+    comment_time: Optional[str] = None
     comment_user_nickname: Optional[str] = None
     comment_user_red_id: Optional[str] = None
+    comment_user_avatar: Optional[str] = None
     parent_comment_content: Optional[str] = None
     collected_at: Optional[datetime] = None
 
@@ -1602,7 +1541,7 @@ class PaginatedCollectionResultsResponse(BaseModel):
 @router.get("/results/filter", response_model=PaginatedCollectionResultsResponse)
 async def filter_collection_results(
     task_id: str,
-    platform: str = Query(..., description="平台: xhs/ks"),
+    platform: str = Query(..., description="平台: xhs/ks/dy"),
     keyword: Optional[str] = None,
     filter_type: Optional[str] = "all",
     start_date: Optional[str] = None,
@@ -1695,7 +1634,7 @@ async def filter_collection_results(
                 f'''
                 SELECT c.id, 'comment' as type, c.note_id, n.title as note_title,
                        c.content as comment_content, c.like_count as comment_like_count,
-                       c.time as comment_time, c.user_nickname as comment_user_nickname,
+                       TO_CHAR(to_timestamp(c.time) + INTERVAL '8 hours', 'YYYY/MM/DD HH24:MI:SS') as comment_time, c.user_nickname as comment_user_nickname,
                        c.user_kwai_id as comment_user_red_id, c.collected_at
                 FROM "KSComment" c
                 LEFT JOIN "KSNote" n ON n.id = c.note_id
@@ -1721,25 +1660,167 @@ async def filter_collection_results(
 
             union_query = f'''
                 SELECT * FROM (
-                    SELECT n.id, 'note' as type, n.id as note_id, n.title as note_title,
+                    SELECT n.id, 'note' as type, 'ks' as platform, n.id as note_id, n.title as note_title,
                            n.description as note_content, n.liked_count as note_liked_count,
                            0 as note_collected_count, n.comments_count as note_comments_count,
                            n.user_nickname as note_user_nickname, n.user_kwai_id as note_user_red_id,
+                           n.user_avatar as note_user_avatar, 'https://www.kuaishou.com/short-video/' || n.id as note_link,
                            n.timestamp as note_timestamp, NULL as comment_id, NULL as comment_content,
                            NULL as comment_like_count, NULL as comment_time, NULL as comment_user_nickname,
-                           NULL as comment_user_red_id, NULL as parent_comment_content, n.collected_at
+                           NULL as comment_user_red_id, NULL as comment_user_avatar, NULL as parent_comment_content, n.collected_at
                     FROM "KSNote" n
                     WHERE n.task_id = $1 {date_filter.replace('c.collected_at', 'n.collected_at')}
                     UNION ALL
-                    SELECT c.id, 'comment' as type, c.note_id, n.title as note_title,
+                    SELECT c.id, 'comment' as type, 'ks' as platform, c.note_id, n.title as note_title,
                            NULL as note_content, NULL as note_liked_count, NULL as note_collected_count,
                            NULL as note_comments_count, NULL as note_user_nickname, NULL as note_user_red_id,
+                           NULL as note_user_avatar, 'https://www.kuaishou.com/short-video/' || c.note_id as note_link,
                            NULL as note_timestamp, c.id as comment_id, c.content as comment_content,
-                           c.like_count as comment_like_count, c.time as comment_time,
+                           c.like_count as comment_like_count, TO_CHAR(to_timestamp(c.time) + INTERVAL '8 hours', 'YYYY/MM/DD HH24:MI:SS') as comment_time,
                            c.user_nickname as comment_user_nickname, c.user_kwai_id as comment_user_red_id,
-                           NULL as parent_comment_content, c.collected_at
+                           c.user_avatar as comment_user_avatar, NULL as parent_comment_content, c.collected_at
                     FROM "KSComment" c
                     LEFT JOIN "KSNote" n ON n.id = c.note_id
+                    WHERE c.task_id = $1 {date_filter}
+                ) combined
+                ORDER BY collected_at DESC
+                LIMIT $4 OFFSET $5
+            '''
+            results = await db.fetch(union_query, *date_params[:3] if not keyword else date_params[:3], page_size, offset)
+            items = [dict(r) for r in results]
+
+        return PaginatedCollectionResultsResponse(
+            items=[CollectionResultItem(**item) for item in items],
+            total=total,
+            page=page,
+            page_size=page_size,
+            total_pages=total_pages,
+        )
+
+    elif platform == "dy":
+        task = await db.fetchrow(
+            """SELECT id FROM "CollectionTask" WHERE id = $1 AND user_id = $2 AND company_id = $3""",
+            task_id, user_id, company_id,
+        )
+
+        if not task:
+            raise HTTPException(status_code=404, detail="任务不存在")
+
+        date_filter = ""
+        date_params: List[Any] = [task_id]
+        if start_date:
+            date_filter += " AND n.collected_at >= $2"
+            date_params.append(datetime.strptime(start_date, "%Y-%m-%d").date())
+        if end_date:
+            date_filter += " AND n.collected_at < ($3::date + INTERVAL '1 day')"
+            date_params.append(datetime.strptime(end_date, "%Y-%m-%d").date())
+
+        keyword_filter = ""
+        if keyword:
+            keyword_filter = f" AND (n.title ILIKE ${len(date_params) + 1} OR n.description ILIKE ${len(date_params) + 1} OR c.content ILIKE ${len(date_params) + 1})"
+            date_params.append(f"%{keyword}%")
+
+        param_idx = len(date_params) + 1
+
+        if filter_type == "notes":
+            total = await db.fetchval(
+                f'''SELECT COUNT(*) FROM "DYNote" n WHERE n.task_id = $1 {date_filter.replace('c.collected_at', 'n.collected_at')} {keyword_filter.replace('c.content', 'n.description') if keyword else ''}''',
+                *date_params[:3] if not keyword else date_params
+            )
+
+            page = max(1, page)
+            page_size = max(1, min(100, page_size))
+            offset = (page - 1) * page_size
+            total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+
+            notes = await db.fetch(
+                f'''
+                SELECT n.id, 'note' as type, n.id as note_id, n.title as note_title,
+                       n.description as note_content, n.liked_count as note_liked_count,
+                       0 as note_collected_count, n.comments_count as note_comments_count,
+                       n.user_nickname as note_user_nickname, n.user_sec_uid as note_user_red_id,
+                       n.timestamp as note_timestamp, n.collected_at
+                FROM "DYNote" n
+                WHERE n.task_id = $1 {date_filter.replace('c.collected_at', 'n.collected_at')}
+                {"AND (n.title ILIKE $" + str(param_idx) + " OR n.description ILIKE $" + str(param_idx) + ")" if keyword else ""}
+                ORDER BY n.collected_at DESC
+                LIMIT $4 OFFSET $5
+                ''',
+                *date_params[:3] if not keyword else date_params[:3],
+                *(date_params[3:] if keyword else []),
+                page_size, offset
+            )
+            items = [dict(n) for n in notes]
+
+        elif filter_type == "comments":
+            total = await db.fetchval(
+                f'''
+                SELECT COUNT(*) FROM "DYComment" c
+                LEFT JOIN "DYNote" n ON n.id = c.note_id
+                WHERE c.task_id = $1 {date_filter} {keyword_filter}
+                ''',
+                *date_params
+            )
+
+            page = max(1, page)
+            page_size = max(1, min(100, page_size))
+            offset = (page - 1) * page_size
+            total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+
+            comments = await db.fetch(
+                f'''
+                SELECT c.id, 'comment' as type, c.note_id, n.title as note_title,
+                       c.content as comment_content, c.like_count as comment_like_count,
+                       TO_CHAR(to_timestamp(c.time) + INTERVAL '8 hours', 'YYYY/MM/DD HH24:MI:SS') as comment_time, c.user_nickname as comment_user_nickname,
+                       c.user_sec_uid as comment_user_red_id, c.collected_at
+                FROM "DYComment" c
+                LEFT JOIN "DYNote" n ON n.id = c.note_id
+                WHERE c.task_id = $1 {date_filter} {keyword_filter}
+                ORDER BY c.collected_at DESC
+                LIMIT $4 OFFSET $5
+                ''',
+                *date_params, page_size, offset
+            )
+            items = [dict(c) for c in comments]
+
+        else:  # all
+            notes_count_query = f'''SELECT COUNT(*) FROM "DYNote" n WHERE n.task_id = $1 {date_filter.replace('c.collected_at', 'n.collected_at')}'''
+            comments_count_query = f'''SELECT COUNT(*) FROM "DYComment" c LEFT JOIN "DYNote" n ON n.id = c.note_id WHERE c.task_id = $1 {date_filter}'''
+            note_params = date_params.copy()
+            if keyword:
+                note_params.append(f"%{keyword}%")
+            notes_total = await db.fetchval(notes_count_query, *note_params)
+            comments_total = await db.fetchval(comments_count_query, *date_params)
+            total = notes_total + comments_total
+
+            page = max(1, page)
+            page_size = max(1, min(100, page_size))
+            offset = (page - 1) * page_size
+            total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+
+            union_query = f'''
+                SELECT * FROM (
+                    SELECT n.id, 'note' as type, 'dy' as platform, n.id as note_id, n.title as note_title,
+                           n.description as note_content, n.liked_count as note_liked_count,
+                           0 as note_collected_count, n.comments_count as note_comments_count,
+                           n.user_nickname as note_user_nickname, n.user_sec_uid as note_user_red_id,
+                           n.user_avatar as note_user_avatar, '' as note_link,
+                           n.timestamp as note_timestamp, NULL as comment_id, NULL as comment_content,
+                           NULL as comment_like_count, NULL as comment_time, NULL as comment_user_nickname,
+                           NULL as comment_user_red_id, NULL as comment_user_avatar, NULL as parent_comment_content, n.collected_at
+                    FROM "DYNote" n
+                    WHERE n.task_id = $1 {date_filter.replace('c.collected_at', 'n.collected_at')}
+                    UNION ALL
+                    SELECT c.id, 'comment' as type, 'dy' as platform, c.note_id, n.title as note_title,
+                           NULL as note_content, NULL as note_liked_count, NULL as note_collected_count,
+                           NULL as note_comments_count, NULL as note_user_nickname, NULL as note_user_red_id,
+                           NULL as note_user_avatar, '' as note_link,
+                           NULL as note_timestamp, c.id as comment_id, c.content as comment_content,
+                           c.like_count as comment_like_count, TO_CHAR(to_timestamp(c.time) + INTERVAL '8 hours', 'YYYY/MM/DD HH24:MI:SS') as comment_time,
+                           c.user_nickname as comment_user_nickname, c.user_sec_uid as comment_user_red_id,
+                           c.user_avatar as comment_user_avatar, NULL as parent_comment_content, c.collected_at
+                    FROM "DYComment" c
+                    LEFT JOIN "DYNote" n ON n.id = c.note_id
                     WHERE c.task_id = $1 {date_filter}
                 ) combined
                 ORDER BY collected_at DESC
@@ -1834,7 +1915,7 @@ async def filter_collection_results(
                 f'''
                 SELECT c.id, 'comment' as type, c.note_id, n.title as note_title,
                        c.content as comment_content, c.like_count as comment_like_count,
-                       c.time as comment_time, c.user_nickname as comment_user_nickname,
+                       TO_CHAR(to_timestamp(c.time) + INTERVAL '8 hours', 'YYYY/MM/DD HH24:MI:SS') as comment_time, c.user_nickname as comment_user_nickname,
                        c.user_red_id as comment_user_red_id, pc.content as parent_comment_content,
                        'https://www.xiaohongshu.com/discovery/item/' || c.note_id as note_link,
                        c.collected_at
@@ -1866,25 +1947,27 @@ async def filter_collection_results(
 
             union_query = f'''
                 SELECT * FROM (
-                    SELECT n.id, 'note' as type, n.id as note_id, n.title as note_title,
+                    SELECT n.id, 'note' as type, 'xhs' as platform, n.id as note_id, n.title as note_title,
                            n.description as note_content, n.liked_count as note_liked_count,
                            n.collected_count as note_collected_count, n.comments_count as note_comments_count,
                            n.user_nickname as note_user_nickname, n.user_red_id as note_user_red_id,
+                           n.user_avatar as note_user_avatar,
                            'https://www.xiaohongshu.com/discovery/item/' || n.id as note_link,
                            n.timestamp as note_timestamp, NULL as comment_id, NULL as comment_content,
                            NULL as comment_like_count, NULL as comment_time, NULL as comment_user_nickname,
-                           NULL as comment_user_red_id, NULL as parent_comment_content, n.collected_at
+                           NULL as comment_user_red_id, NULL as comment_user_avatar, NULL as parent_comment_content, n.collected_at
                     FROM "XHSNote" n
                     WHERE n.task_id = $1 {date_filter.replace('c.collected_at', 'n.collected_at')}
                     UNION ALL
-                    SELECT c.id, 'comment' as type, c.note_id, n.title as note_title,
+                    SELECT c.id, 'comment' as type, 'xhs' as platform, c.note_id, n.title as note_title,
                            NULL as note_content, NULL as note_liked_count, NULL as note_collected_count,
                            NULL as note_comments_count, NULL as note_user_nickname, NULL as note_user_red_id,
+                           NULL as note_user_avatar,
                            'https://www.xiaohongshu.com/discovery/item/' || c.note_id as note_link,
                            NULL as note_timestamp, c.id as comment_id, c.content as comment_content,
-                           c.like_count as comment_like_count, c.time as comment_time,
+                           c.like_count as comment_like_count, TO_CHAR(to_timestamp(c.time) + INTERVAL '8 hours', 'YYYY/MM/DD HH24:MI:SS') as comment_time,
                            c.user_nickname as comment_user_nickname, c.user_red_id as comment_user_red_id,
-                           pc.content as parent_comment_content, c.collected_at
+                           c.user_avatar as comment_user_avatar, pc.content as parent_comment_content, c.collected_at
                     FROM "XHSComment" c
                     LEFT JOIN "XHSNote" n ON n.id = c.note_id
                     LEFT JOIN "XHSComment" pc ON pc.id = c.parent_comment_id
@@ -1912,7 +1995,7 @@ async def filter_collection_results(
 @router.get("/results/export")
 async def export_collection_results(
     task_id: str,
-    platform: str = Query(..., description="平台: xhs/ks"),
+    platform: str = Query(..., description="平台: xhs/ks/dy"),
     keyword: Optional[str] = None,
     filter_type: Optional[str] = "all",
     start_date: Optional[str] = None,
@@ -1933,6 +2016,13 @@ async def export_collection_results(
         )
         table_prefix = "KS"
         link_prefix = "https://www.kuaishou.com/short-video/"
+    elif platform == "dy":
+        task = await db.fetchrow(
+            """SELECT id, keyword FROM "CollectionTask" WHERE id = $1 AND user_id = $2 AND company_id = $3""",
+            task_id, user_id, company_id,
+        )
+        table_prefix = "DY"
+        link_prefix = "https://www.douyin.com/video/"
     else:
         task = await db.fetchrow(
             """SELECT id, keyword FROM "CollectionTask" WHERE id = $1 AND user_id = $2 AND company_id = $3""",
@@ -1963,7 +2053,7 @@ async def export_collection_results(
 
     note_table = f"{table_prefix}Note"
     comment_table = f"{table_prefix}Comment"
-    user_id_col = "user_kwai_id" if platform == "ks" else "user_red_id"
+    user_id_col = "user_kwai_id" if platform == "ks" else ("user_sec_uid" if platform == "dy" else "user_red_id")
     user_nickname_col = "user_nickname"
 
     if filter_type == "notes":
@@ -2044,7 +2134,7 @@ async def export_collection_results(
 
     task_keyword = task.get("keyword", "unknown")
     timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    platform_name = "ks" if platform == "ks" else "xhs"
+    platform_name = "ks" if platform == "ks" else ("dy" if platform == "dy" else "xhs")
     filename = f"{platform_name}_采集结果_{task_keyword}_{timestamp}.csv"
 
     return Response(
