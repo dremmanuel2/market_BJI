@@ -1,0 +1,47 @@
+# AIMarket 配置文件
+
+# 数据库配置
+DB_HOST=100.100.30.61
+DB_PORT=5488
+DB_USER=postgres
+DB_PASSWORD=zju.edu.cn.bj
+DB_NAME=ai_market_message
+
+# AsyncPG Pool 设置
+DATABASE_POOL_MIN=5
+DATABASE_POOL_MAX=20
+
+# 服务器配置
+SERVER_HOST=0.0.0.0
+SERVER_PORT=8110
+DEBUG=true
+WORKERS=4
+
+# JWT 配置
+JWT_SECRET=your-super-secret-key-change-in-production
+JWT_ALGORITHM=HS256
+JWT_EXPIRATION=86400
+
+# AI API 配置
+OPENAI_API_KEY=sk-bamdxwcpuztjvausmdbrawauilfyxfyzsthnjxjeawhauset
+OPENAI_BASE_URL=https://api.siliconflow.cn/v1
+OPENAI_BASE_NAME=deepseek-ai/DeepSeek-V3.2
+
+# MiniMax AI API 配置 (Bot 自动回复)
+MINIMAX_API_KEY=sk-cp-QkfNgpVB_4LxfauXtvIYHd8ihgnt9f0emD-VDE7_k5Bc2hGG5IhKy5q86cGBz1wiy3dumpesr-jfpxzombjkjP8jwfdEqJb0sFv3zXdCccI_eDz1ZBQ9rhE
+MINIMAX_BASE_URL=https://api.minimaxi.com/v1
+MINIMAX_MODEL=minimax-01-ai-agent
+
+# JustOne API 配置
+JUSTONE_TOKEN=IbaaJxFW50vYQy4f
+JUSTONE_BASE_URL=https://api.justoneapi.com
+
+# CORS 配置
+CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://localhost:8110,http://100.100.22.104:3000,http://100.100.22.104:3001
+
+# 高德地图API配置
+GAODE_API_KEY=21227452f4745981038879164d514d35
+GAODE_API_SECRET=your_gaode_api_secret_here
+
+# 天眼查API配置
+TIANYANCHA_TOKEN=073b64db-eb50-44d3-893d-c88b0208744c

@@ -1,25 +1,28 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState, useEffect, useMemo } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Send, Users, MessageSquare, Clock, CheckCircle2, AlertCircle,
-  Plus, Search, Filter, Download, RefreshCw, Play, Pause,
+  Plus, Filter, Download, RefreshCw, Play, Pause,
   Settings, FileText, BarChart3, TrendingUp, Mail, Phone,
   User, UsersRound, Calendar, SendHorizontal, ChevronRight,
   Target, Eye, EyeOff, MoreHorizontal, Trash2, Edit2, Copy,
-  PlayCircle, X, Check, AlertTriangle, MessageCircle, Bell
+  PlayCircle, X, Check, AlertTriangle, MessageCircle, Bell, Tag, Loader2,
+  Database, List, ChevronDown
 } from 'lucide-react'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, FunnelChart, Funnel,
   LabelList
 } from 'recharts'
+import { batchReach, BatchLead, BatchMessageTemplate, BatchSendRecord, BatchSendStrategy, CustomerTag, collection, gaodeCollection, CollectionTask, GaodeCollectionTask, tokenStorage, effectTracking, EffectTrackingStats } from '@/lib/api'
 
 // ============= Types =============
 
 interface Customer {
-  id: number
+  id: string
   name: string
   platform: string
   source: string
@@ -33,7 +36,7 @@ interface Customer {
 }
 
 interface MessageTemplate {
-  id: number
+  id: string
   name: string
   content: string
   usageCount: number
@@ -43,7 +46,7 @@ interface MessageTemplate {
 }
 
 interface SendRecord {
-  id: number
+  id: string
   customerName: string
   platform: string
   templateName: string
@@ -54,7 +57,7 @@ interface SendRecord {
 }
 
 interface SendStrategy {
-  id: number
+  id: string
   name: string
   type: 'immediate' | 'scheduled' | 'interval'
   config: {
@@ -129,6 +132,64 @@ const sendStrategies: SendStrategy[] = [
   { id: 3, name: '限时活动', type: 'scheduled', config: { startTime: '14:00', endTime: '16:00' }, status: 'paused' },
 ]
 
+interface TagCategory {
+  id: string
+  name: string
+  color: string
+  tags: { id: string, name: string, color: string }[]
+}
+
+const intentionTagCategories: TagCategory[] = [
+  {
+    id: 'intention',
+    name: '意向度',
+    color: '#8B5CF6',
+    tags: [
+      { id: 'tag_high_intent', name: '高意向', color: '#10B981' },
+      { id: 'tag_medium_intent', name: '中意向', color: '#3B82F6' },
+      { id: 'tag_low_intent', name: '低意向', color: '#F59E0B' },
+    ]
+  },
+  {
+    id: 'behavior',
+    name: '行为特征',
+    color: '#10B981',
+    tags: [
+      { id: 'tag_active_user', name: '活跃用户', color: '#10B981' },
+      { id: 'tag_silent_user', name: '沉默用户', color: '#6B7280' },
+      { id: 'tag_high_interact', name: '高互动', color: '#3B82F6' },
+    ]
+  },
+  {
+    id: 'consumption',
+    name: '消费能力',
+    color: '#F59E0B',
+    tags: [
+      { id: 'high_consume', name: '高消费', color: '#EF4444' },
+      { id: 'medium_consume', name: '中等消费', color: '#F59E0B' },
+      { id: 'low_consume', name: '低消费', color: '#10B981' },
+    ]
+  },
+]
+
+const tagIdToName: Record<string, string> = {
+  'tag_high_intent': '高意向',
+  'tag_medium_intent': '中意向',
+  'tag_low_intent': '低意向',
+  'tag_active_user': '活跃用户',
+  'tag_silent_user': '沉默用户',
+  'tag_high_interact': '高互动',
+}
+
+const tagNameToId: Record<string, string> = {
+  '高意向': 'tag_high_intent',
+  '中意向': 'tag_medium_intent',
+  '低意向': 'tag_low_intent',
+  '活跃用户': 'tag_active_user',
+  '沉默用户': 'tag_silent_user',
+  '高互动': 'tag_high_interact',
+}
+
 // ============= Sub Components =============
 
 function StatCard({ label, value, icon: Icon, color, trend, delay = 0 }: {
@@ -197,12 +258,17 @@ function IntentionBadge({ intention }: { intention: Customer['intention'] }) {
   )
 }
 
-function StatusBadge({ status }: { status: SendRecord['status'] }) {
+function StatusBadge({ status }: { status: string }) {
   const config: Record<string, { bg: string, text: string, icon: React.ElementType }> = {
     '已发送': { bg: 'bg-blue-50', text: 'text-blue-600', icon: Send },
     '送达': { bg: 'bg-emerald-50', text: 'text-emerald-600', icon: CheckCircle2 },
     '已回复': { bg: 'bg-purple-50', text: 'text-purple-600', icon: MessageCircle },
     '发送失败': { bg: 'bg-red-50', text: 'text-red-600', icon: AlertCircle },
+    'PENDING': { bg: 'bg-gray-50', text: 'text-gray-600', icon: Clock },
+    'SENT': { bg: 'bg-blue-50', text: 'text-blue-600', icon: Send },
+    'DELIVERED': { bg: 'bg-emerald-50', text: 'text-emerald-600', icon: CheckCircle2 },
+    'REPLIED': { bg: 'bg-purple-50', text: 'text-purple-600', icon: MessageCircle },
+    'FAILED': { bg: 'bg-red-50', text: 'text-red-600', icon: AlertCircle },
   }
   const { bg, text, icon: Icon } = config[status]
 
@@ -216,56 +282,272 @@ function StatusBadge({ status }: { status: SendRecord['status'] }) {
 
 // ============= Tab 1: 批量触达 =============
 function BatchReach() {
-  const [keyword, setKeyword] = useState('')
-  const [selectedCustomers, setSelectedCustomers] = useState<number[]>([])
-  const [searchFocused, setSearchFocused] = useState(false)
+  const searchParams = useSearchParams()
+  const router = useRouter()
+  const [selectedCustomers, setSelectedCustomers] = useState<string[]>([])
   const [showTemplateModal, setShowTemplateModal] = useState(false)
   const [showStrategyModal, setShowStrategyModal] = useState(false)
-  const [selectedTemplate, setSelectedTemplate] = useState<number | null>(null)
+  const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null)
+  const [showTagModal, setShowTagModal] = useState(false)
+  const [selectedCustomerForTag, setSelectedCustomerForTag] = useState<string | null>(null)
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
+  const [showTaskSelector, setShowTaskSelector] = useState(false)
+  const [taskSelectorTab, setTaskSelectorTab] = useState<'public' | 'b2b'>('public')
+  const [publicTasks, setPublicTasks] = useState<CollectionTask[]>([])
+  const [b2bTasks, setB2bTasks] = useState<GaodeCollectionTask[]>([])
+  const [selectedPublicTask, setSelectedPublicTask] = useState<string | null>(null)
+  const [selectedB2bTask, setSelectedB2bTask] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [showTemplateHint, setShowTemplateHint] = useState(false)
+  const [preSelectedTaskId, setPreSelectedTaskId] = useState<string | null>(null)
+  const [preSelectedCustomerIds, setPreSelectedCustomerIds] = useState<string[]>([])
 
-  const toggleCustomer = (id: number) => {
+  // API data state
+  const [leads, setLeads] = useState<BatchLead[]>([])
+  const [templates, setTemplates] = useState<BatchMessageTemplate[]>([])
+  const [strategies, setStrategies] = useState<BatchSendStrategy[]>([])
+  const [leadTags, setLeadTags] = useState<Record<string, string[]>>({})
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
+  const [sendResult, setSendResult] = useState<{ success: boolean; successCount?: number; failedCount?: number; message?: string } | null>(null)
+
+  // Fetch data from APIs
+  useEffect(() => {
+    const fetchData = async () => {
+      const token = tokenStorage.get()
+      if (!token) {
+        setError('No token found')
+        setLoading(false)
+        return
+      }
+
+      try {
+        setLoading(true)
+        const [templatesData, strategiesData] = await Promise.all([
+          batchReach.getMessageTemplates(token),
+          batchReach.getSendStrategies(token),
+        ])
+        setLeads([])
+        setTemplates(templatesData || [])
+        setStrategies(strategiesData || [])
+        setError(null)
+      } catch (err) {
+        console.error('Failed to fetch data:', err)
+        setError('Failed to load data')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchData()
+  }, [])
+
+  // Handle pre-selected task and customers from URL params
+  useEffect(() => {
+    const taskId = searchParams.get('taskId')
+    const customersParam = searchParams.get('customers')
+    const shouldOpenModal = searchParams.get('modal') === '1'
+
+    console.log('[BatchReach] useEffect - taskId:', taskId, 'customersParam:', customersParam, 'shouldOpenModal:', shouldOpenModal)
+
+    if (taskId && customersParam && shouldOpenModal) {
+      const customerIds = customersParam.split(',').filter(Boolean)
+      setPreSelectedTaskId(taskId)
+      setPreSelectedCustomerIds(customerIds)
+
+      const autoImport = async () => {
+        const token = tokenStorage.get()
+        if (!token) {
+          console.log('[BatchReach] No token available')
+          return
+        }
+
+        setImporting(true)
+        try {
+          console.log('[BatchReach] Importing from task:', taskId)
+          await batchReach.importFromTask(token, {
+            task_id: taskId,
+            task_type: 'collection'
+          })
+
+          console.log('[BatchReach] Fetching leads for task:', taskId)
+          const leadsData = await batchReach.getLeads(token, {
+            task_id: taskId,
+            task_type: 'collection'
+          })
+          console.log('[BatchReach] leadsData:', leadsData)
+          console.log('[BatchReach] customerIds to match:', customerIds)
+          setLeads(leadsData || [])
+
+          const matchedIds = (leadsData || []).filter(lead => customerIds.includes(lead.platform_uid || lead.id)).map(lead => lead.id)
+          setSelectedCustomers(matchedIds)
+          console.log('[BatchReach] Matched lead IDs:', matchedIds)
+
+          console.log('[BatchReach] Setting showTemplateHint and showTemplateModal to true')
+          setShowTemplateHint(true)
+          setShowTemplateModal(true)
+        } catch (err) {
+          console.error('[BatchReach] Failed to import from task:', err)
+        } finally {
+          setImporting(false)
+        }
+      }
+
+      autoImport()
+    }
+  }, [searchParams])
+
+  // Fetch task lists for selector
+  const fetchTaskLists = async () => {
+    const token = tokenStorage.get()
+    if (!token) return
+
+    try {
+      const [publicData, b2bData] = await Promise.all([
+        collection.listTasks(token, 1, 100),
+        gaodeCollection.listTasks(token, 1, 100),
+      ])
+      setPublicTasks(publicData.items || [])
+      setB2bTasks(b2bData.items || [])
+    } catch (err) {
+      console.error('Failed to fetch tasks:', err)
+    }
+  }
+
+  // Import leads from selected task
+  const importFromTask = async () => {
+    const token = tokenStorage.get()
+    if (!token) return
+
+    const taskId = taskSelectorTab === 'public' ? selectedPublicTask : selectedB2bTask
+    if (!taskId) return
+
+    setImporting(true)
+    try {
+      const result = await batchReach.importFromTask(token, {
+        task_id: taskId,
+        task_type: taskSelectorTab === 'public' ? 'collection' : 'gaode'
+      })
+      console.log('Import result:', result)
+
+      const taskType = taskSelectorTab === 'public' ? 'collection' : 'gaode'
+      const [leadsData] = await Promise.all([
+        batchReach.getLeads(token, { task_id: taskId, task_type: taskType }),
+      ])
+      setLeads(leadsData || [])
+
+      setShowTaskSelector(false)
+      setSelectedPublicTask(null)
+      setSelectedB2bTask(null)
+    } catch (err) {
+      console.error('Failed to import from task:', err)
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  // Handle batch send
+  const handleBatchSend = async () => {
+    const token = tokenStorage.get()
+    if (!token) return
+
+    if (selectedCustomers.length === 0 || !selectedTemplate) return
+
+    setSending(true)
+    setSendResult(null)
+    try {
+      const result = await batchReach.sendBatch(token, {
+        lead_ids: selectedCustomers,
+        message_template: selectedTemplate,
+      })
+      console.log('Batch send result:', result)
+      setSendResult({
+        success: result.success,
+        successCount: result.success_count,
+        failedCount: result.failed_count,
+        message: result.message,
+      })
+      if (result.success) {
+        setSelectedCustomers([])
+        setSelectedTemplate(null)
+      }
+    } catch (err: any) {
+      console.error('Failed to send batch:', err)
+      setSendResult({
+        success: false,
+        message: err?.message || '发送失败',
+      })
+    } finally {
+      setSending(false)
+    }
+  }
+
+  // Fetch tags for a specific lead
+  const fetchLeadTags = async (leadId: string) => {
+    const token = tokenStorage.get()
+    if (!token) return
+
+    try {
+      const tags = await batchReach.getLeadTags(token, leadId)
+      setLeadTags(prev => ({ ...prev, [leadId]: tags }))
+    } catch (err) {
+      console.error('Failed to fetch lead tags:', err)
+    }
+  }
+
+  const toggleCustomer = (id: string) => {
     setSelectedCustomers(prev =>
       prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]
     )
   }
 
   const toggleAll = () => {
-    if (selectedCustomers.length === customerListData.length) {
+    if (selectedCustomers.length === leads.length) {
       setSelectedCustomers([])
     } else {
-      setSelectedCustomers(customerListData.map(c => c.id))
+      setSelectedCustomers(leads.map(c => c.id))
     }
   }
 
-  const filteredCustomers = customerListData.filter(c =>
-    c.name.includes(keyword) || c.source.includes(keyword)
-  )
+  // Transform API data to component format
+  const customerListData = leads.map(lead => ({
+    id: lead.id,
+    name: lead.name || 'Unknown',
+    platform: lead.platform || 'Unknown',
+    source: lead.source || 'Unknown',
+    intention: '高意向' as const,
+    tags: lead.tags || [],
+    time: 'Unknown',
+    avatar: (lead.name || 'U')[0],
+    phone: lead.phone,
+    status: lead.status === 'NEW' ? '待联系' :
+            lead.status === 'CONTACTED' ? '已联系' :
+            lead.status === 'CONVERTED' ? '意向客户' : '已流失',
+  }))
+
+  const filteredCustomers = customerListData
 
   return (
     <div className="space-y-6">
-      {/* Search & Filter Bar */}
+      {/* Task Selector & Filter Bar */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         className="bg-white rounded-2xl p-5 border border-gray-100"
       >
         <div className="flex flex-col lg:flex-row gap-4">
-          <div className="flex-1 relative">
-            <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 transition-colors ${searchFocused ? 'text-emerald-500' : 'text-gray-400'}`} />
-            <input
-              type="text"
-              placeholder="搜索客户名称或来源..."
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-              className={`w-full pl-12 pr-4 py-3 rounded-xl border transition-all outline-none ${
-                searchFocused
-                  ? 'border-emerald-500 ring-2 ring-emerald-500/10'
-                  : 'border-gray-200 hover:border-gray-300'
-              }`}
-            />
-          </div>
+          <button
+            onClick={() => {
+              fetchTaskLists()
+              setShowTaskSelector(true)
+            }}
+            className="px-5 py-3 rounded-xl border-2 border-dashed border-gray-300 text-gray-600 font-medium hover:border-emerald-500 hover:text-emerald-600 transition-colors flex items-center gap-2"
+          >
+            <Database className="w-4 h-4" />
+            选择采集任务导入客户
+          </button>
+          <div className="flex-1" />
           <div className="flex gap-3">
             <button
               onClick={() => setShowTemplateModal(true)}
@@ -282,28 +564,204 @@ function BatchReach() {
               发送策略
             </button>
             <button
-              disabled={selectedCustomers.length === 0 || !selectedTemplate}
+              onClick={handleBatchSend}
+              disabled={sending || selectedCustomers.length === 0 || !selectedTemplate}
               className="px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
             >
-              <Send className="w-4 h-4" />
-              批量发送 ({selectedCustomers.length})
+              {sending ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  发送中...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4" />
+                  批量发送 ({selectedCustomers.length})
+                </>
+              )}
             </button>
           </div>
         </div>
-
-        {/* Quick Filters */}
-        {/* <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-gray-100">
-          <span className="text-sm text-gray-500 flex items-center">快速筛选:</span>
-          {['高意向用户', '已联系', '未联系', '最近3天', '有手机号'].map((filter) => (
-            <button
-              key={filter}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-600 hover:bg-emerald-100 hover:text-emerald-600 transition-colors"
-            >
-              {filter}
-            </button>
-          ))}
-        </div> */}
       </motion.div>
+
+      {/* Send Result Feedback */}
+      <AnimatePresence>
+        {sendResult && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className={`p-4 rounded-xl border ${
+              sendResult.success
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-red-50 border-red-200 text-red-700'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {sendResult.success ? (
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                ) : (
+                  <AlertCircle className="w-5 h-5 text-red-600" />
+                )}
+                <span className="font-medium">
+                  {sendResult.success
+                    ? `批量发送完成！成功: ${sendResult.successCount}，失败: ${sendResult.failedCount}`
+                    : `发送失败: ${sendResult.message}`}
+                </span>
+              </div>
+              <button
+                onClick={() => setSendResult(null)}
+                className="p-1 rounded hover:bg-black/5 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Task Selector Modal */}
+      <AnimatePresence>
+        {showTaskSelector && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            onClick={() => setShowTaskSelector(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl w-full max-w-2xl max-h-[80vh] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-5 border-b border-gray-100 flex items-center justify-between">
+                <h3 className="font-semibold text-gray-900">选择采集任务</h3>
+                <button
+                  onClick={() => setShowTaskSelector(false)}
+                  className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                >
+                  <X className="w-5 h-5 text-gray-500" />
+                </button>
+              </div>
+
+              <div className="flex border-b border-gray-100">
+                <button
+                  onClick={() => setTaskSelectorTab('public')}
+                  className={`flex-1 px-6 py-3 text-sm font-medium transition-colors ${
+                    taskSelectorTab === 'public'
+                      ? 'text-emerald-600 border-b-2 border-emerald-500'
+                      : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  公域流量获客
+                </button>
+                <button
+                  onClick={() => setTaskSelectorTab('b2b')}
+                  className={`flex-1 px-6 py-3 text-sm font-medium transition-colors ${
+                    taskSelectorTab === 'b2b'
+                      ? 'text-emerald-600 border-b-2 border-emerald-500'
+                      : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  B2B精准获客
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto max-h-[50vh]">
+                {taskSelectorTab === 'public' ? (
+                  <div className="space-y-3">
+                    {publicTasks.length === 0 ? (
+                      <div className="text-center py-8 text-gray-500">暂无公域流量获客任务</div>
+                    ) : (
+                      publicTasks.map((task) => (
+                        <div
+                          key={task.id}
+                          onClick={() => setSelectedPublicTask(task.id)}
+                          className={`p-4 rounded-xl cursor-pointer transition-all ${
+                            selectedPublicTask === task.id
+                              ? 'bg-emerald-50 border-2 border-emerald-200'
+                              : 'bg-gray-50 hover:bg-gray-100 border-2 border-transparent'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-medium text-gray-900">{task.keyword}</span>
+                            {selectedPublicTask === task.id && (
+                              <Check className="w-5 h-5 text-emerald-600" />
+                            )}
+                          </div>
+                          <div className="flex items-center gap-4 text-xs text-gray-500">
+                            <span>平台: {task.platforms?.join(', ') || '未知'}</span>
+                            <span>采集用户: {task.collected_comments}</span>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {b2bTasks.length === 0 ? (
+                      <div className="text-center py-8 text-gray-500">暂无B2B精准获客任务</div>
+                    ) : (
+                      b2bTasks.map((task) => (
+                        <div
+                          key={task.id}
+                          onClick={() => setSelectedB2bTask(task.id)}
+                          className={`p-4 rounded-xl cursor-pointer transition-all ${
+                            selectedB2bTask === task.id
+                              ? 'bg-emerald-50 border-2 border-emerald-200'
+                              : 'bg-gray-50 hover:bg-gray-100 border-2 border-transparent'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-medium text-gray-900">{task.keywords || task.category}</span>
+                            {selectedB2bTask === task.id && (
+                              <Check className="w-5 h-5 text-emerald-600" />
+                            )}
+                          </div>
+                          <div className="flex items-center gap-4 text-xs text-gray-500">
+                            <span>城市: {task.city || '全国'}</span>
+                            <span>采集商家: {task.collected_merchants}/{task.total_merchants}</span>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="p-5 border-t border-gray-100 flex justify-end gap-3">
+                <button
+                  onClick={() => setShowTaskSelector(false)}
+                  className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-medium hover:bg-gray-50 transition-colors"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={importFromTask}
+                  disabled={importing || (taskSelectorTab === 'public' ? !selectedPublicTask : !selectedB2bTask)}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {importing ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      导入中...
+                    </>
+                  ) : (
+                    <>
+                      <Database className="w-4 h-4" />
+                      确定导入
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -344,9 +802,9 @@ function BatchReach() {
                   </th>
                   <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">用户信息</th>
                   <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">来源</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">意向度</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">标签</th>
                   <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">标签</th>
+                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -385,23 +843,6 @@ function BatchReach() {
                       </span>
                     </td>
                     <td className="px-5 py-4">
-                      <IntentionBadge intention={customer.intention} />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex gap-1 flex-wrap">
-                        {customer.tags.slice(0, 2).map((tag) => (
-                          <span key={tag} className="px-2 py-0.5 rounded text-xs bg-purple-50 text-purple-600">
-                            {tag}
-                          </span>
-                        ))}
-                        {customer.tags.length > 2 && (
-                          <span className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-500">
-                            +{customer.tags.length - 2}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
                       <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${
                         customer.status === '待联系' ? 'bg-gray-100 text-gray-600' :
                         customer.status === '已联系' ? 'bg-blue-100 text-blue-600' :
@@ -410,6 +851,46 @@ function BatchReach() {
                       }`}>
                         {customer.status}
                       </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex flex-wrap gap-1">
+                        {customer.tags && customer.tags.length > 0 ? (
+                          customer.tags.map((tag, idx) => (
+                            <span
+                              key={idx}
+                              className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-purple-50 text-purple-600"
+                            >
+                              {tag}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-xs text-gray-400">暂无标签</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <button
+                        onClick={async () => {
+                          setSelectedCustomerForTag(customer.id)
+                          const token = tokenStorage.get()
+                          if (token) {
+                            try {
+                              const existingTags = await batchReach.getLeadTags(token, customer.id)
+                              const tagIds = existingTags.map(name => tagNameToId[name] || name).filter(Boolean)
+                              setSelectedTagIds(tagIds)
+                            } catch {
+                              setSelectedTagIds([])
+                            }
+                          } else {
+                            setSelectedTagIds([])
+                          }
+                          setShowTagModal(true)
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-50 text-purple-600 hover:bg-purple-100 transition-colors flex items-center gap-1"
+                      >
+                        <Tag className="w-3 h-3" />
+                        打标签
+                      </button>
                     </td>
                   </motion.tr>
                 ))}
@@ -443,29 +924,39 @@ function BatchReach() {
             </div>
 
             <div className="space-y-3">
-              {messageTemplates.slice(0, 3).map((template) => (
-                <div
-                  key={template.id}
-                  onClick={() => setSelectedTemplate(template.id)}
-                  className={`p-3 rounded-xl cursor-pointer transition-all ${
-                    selectedTemplate === template.id
-                      ? 'bg-emerald-50 border-2 border-emerald-200'
-                      : 'bg-gray-50 hover:bg-gray-100 border-2 border-transparent'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-gray-900">{template.name}</span>
-                    <span className="px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-600">
-                      {template.category}
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-500 line-clamp-2 mb-2">{template.content}</p>
-                  <div className="flex items-center justify-between text-xs text-gray-400">
-                    <span>使用 {template.usageCount} 次</span>
-                    <span className="text-emerald-600">效果 {template.effect}%</span>
-                  </div>
+              {loading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
                 </div>
-              ))}
+              ) : error ? (
+                <div className="text-center py-4 text-red-500 text-sm">{error}</div>
+              ) : templates.length === 0 ? (
+                <div className="text-center py-4 text-gray-500 text-sm">暂无模板</div>
+              ) : (
+                templates.slice(0, 3).map((template) => (
+                  <div
+                    key={template.id}
+                    onClick={() => setSelectedTemplate(template.id)}
+                    className={`p-3 rounded-xl cursor-pointer transition-all ${
+                      selectedTemplate === template.id
+                        ? 'bg-emerald-50 border-2 border-emerald-200'
+                        : 'bg-gray-50 hover:bg-gray-100 border-2 border-transparent'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-medium text-gray-900">{template.name}</span>
+                      <span className="px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-600">
+                        {template.category}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-500 line-clamp-2 mb-2">{template.content}</p>
+                    <div className="flex items-center justify-between text-xs text-gray-400">
+                      <span>使用 {template.usage_count} 次</span>
+                      <span className="text-emerald-600">效果 {template.effect_score}%</span>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
 
             <button className="w-full mt-4 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
@@ -565,20 +1056,34 @@ function BatchReach() {
               <div className="p-5 border-b border-gray-100 flex items-center justify-between">
                 <h3 className="font-semibold text-gray-900">选择消息模板</h3>
                 <button
-                  onClick={() => setShowTemplateModal(false)}
+                  onClick={() => {
+                    setShowTemplateModal(false)
+                    setShowTemplateHint(false)
+                  }}
                   className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
                 >
                   <X className="w-5 h-5 text-gray-500" />
                 </button>
               </div>
+              {showTemplateHint && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mx-5 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 flex items-center gap-2"
+                >
+                  <span className="font-bold text-red-600">*</span>
+                  请先选择消息模板，再点击"批量发送"
+                </motion.div>
+              )}
               <div className="p-5 overflow-y-auto max-h-[60vh]">
                 <div className="grid gap-4">
-                  {messageTemplates.map((template) => (
+                  {templates.map((template) => (
                     <div
                       key={template.id}
                       onClick={() => {
                         setSelectedTemplate(template.id)
                         setShowTemplateModal(false)
+                        setShowTemplateHint(false)
                       }}
                       className={`p-4 rounded-xl cursor-pointer transition-all ${
                         selectedTemplate === template.id
@@ -599,8 +1104,8 @@ function BatchReach() {
                       </div>
                       <p className="text-sm text-gray-600 mb-3">{template.content}</p>
                       <div className="flex items-center justify-between text-xs text-gray-400">
-                        <span>使用 {template.usageCount} 次</span>
-                        <span className="text-emerald-600">平均效果 {template.effect}%</span>
+                        <span>使用 {template.usage_count} 次</span>
+                        <span className="text-emerald-600">平均效果 {template.effect_score}%</span>
                       </div>
                     </div>
                   ))}
@@ -700,20 +1205,223 @@ function BatchReach() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Tag Selection Modal */}
+      <AnimatePresence>
+        {showTagModal && selectedCustomerForTag && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            onClick={() => setShowTagModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl w-full max-w-lg max-h-[80vh] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-5 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                  <h3 className="font-semibold text-gray-900">打标签</h3>
+                  <p className="text-sm text-gray-500 mt-1">
+                    为 {customerListData.find(c => c.id === selectedCustomerForTag)?.name} 添加标签
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowTagModal(false)}
+                  className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                >
+                  <X className="w-5 h-5 text-gray-500" />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto max-h-[60vh]">
+                <div className="space-y-6">
+                  {intentionTagCategories.map((category) => (
+                    <div key={category.id}>
+                      <div className="flex items-center gap-2 mb-3">
+                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: category.color }} />
+                        <span className="text-sm font-medium text-gray-700">{category.name}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {category.tags.map((tag) => (
+                          <button
+                            key={tag.id}
+                            onClick={() => {
+                              if (category.id === 'intention') {
+                                setSelectedTagIds(prev => {
+                                  if (prev.includes(tag.id)) {
+                                    return prev.filter(t => t !== tag.id)
+                                  }
+                                  return [...prev.filter(t => {
+                                    const cat = intentionTagCategories.find(c => c.id === 'intention')
+                                    const tagInCat = cat?.tags.find(tt => tt.id === t)
+                                    return !tagInCat
+                                  }), tag.id]
+                                })
+                              } else {
+                                setSelectedTagIds(prev =>
+                                  prev.includes(tag.id)
+                                    ? prev.filter(t => t !== tag.id)
+                                    : [...prev, tag.id]
+                                )
+                              }
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all hover:scale-105 ${
+                              selectedTagIds.includes(tag.id)
+                                ? 'border-2'
+                                : 'border'
+                            }`}
+                            style={{
+                              borderColor: selectedTagIds.includes(tag.id) ? tag.color : '#E5E7EB',
+                              color: tag.color,
+                              backgroundColor: selectedTagIds.includes(tag.id) ? `${tag.color}15` : 'transparent'
+                            }}
+                          >
+                            {tag.name}
+                            {selectedTagIds.includes(tag.id) && (
+                              <span className="ml-1">
+                                <Check className="w-3 h-3 inline" />
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-5 border-t border-gray-100 flex gap-3">
+                <button
+                  onClick={() => setShowTagModal(false)}
+                  className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-700 font-medium hover:bg-gray-50 transition-colors"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={async () => {
+                    if (!selectedCustomerForTag) return
+                    const token = tokenStorage.get()
+                    if (!token) return
+
+                    try {
+                      const updatedTags = await batchReach.updateLeadTags(token, selectedCustomerForTag, selectedTagIds)
+                      setLeads(prev => prev.map(lead =>
+                        lead.id === selectedCustomerForTag ? { ...lead, tags: updatedTags } : lead
+                      ))
+                    } catch (err) {
+                      console.error('Failed to update tags:', err)
+                    }
+                    setShowTagModal(false)
+                  }}
+                  className="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all"
+                >
+                  确认打标
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
 
 // ============= Tab 2: 发送记录 =============
 function SendRecords() {
+  const [records, setRecords] = useState<BatchSendRecord[]>([])
+  const [stats, setStats] = useState<{ total: number; sent: number; delivered: number; replied: number; failed: number } | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const token = tokenStorage.get()
+      if (!token) {
+        setError('No token found')
+        setLoading(false)
+        return
+      }
+
+      try {
+        setLoading(true)
+        const [recordsData, statsData] = await Promise.all([
+          batchReach.getSendRecords(token),
+          batchReach.getSendRecordsStats(token),
+        ])
+        setRecords(recordsData || [])
+        setStats(statsData)
+        setError(null)
+      } catch (err) {
+        console.error('Failed to fetch send records:', err)
+        setError('Failed to load data')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchData()
+  }, [])
+
+  const getStatusBadge = (status: string) => {
+    const statusMap: Record<string, string> = {
+      'PENDING': '待发送',
+      'SENT': '已发送',
+      'DELIVERED': '送达',
+      'REPLIED': '已回复',
+      'FAILED': '发送失败',
+    }
+    return statusMap[status] || status
+  }
+
+  const totalRepliedRate = stats && stats.total > 0
+    ? ((stats.replied / stats.total) * 100).toFixed(1)
+    : '0.0'
+
+  const totalDeliveryRate = stats && stats.total > 0
+    ? (((stats.delivered + stats.replied) / stats.total) * 100).toFixed(1)
+    : '0.0'
+
   return (
     <div className="space-y-6">
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="今日发送" value="1,856" icon={Send} color="#10B981" trend="+128" delay={0} />
-        <StatCard label="送达率" value="96.8%" icon={CheckCircle2} color="#3B82F6" trend="+1.2%" delay={0.1} />
-        <StatCard label="回复率" value="23.5%" icon={MessageCircle} color="#8B5CF6" trend="+3.2%" delay={0.2} />
-        <StatCard label="转化率" value="8.7%" icon={TrendingUp} color="#F59E0B" trend="+1.5%" delay={0.3} />
+        <StatCard
+          label="今日发送"
+          value={stats?.sent?.toString() || '0'}
+          icon={Send}
+          color="#10B981"
+          trend="+128"
+          delay={0}
+        />
+        <StatCard
+          label="送达率"
+          value={`${totalDeliveryRate}%`}
+          icon={CheckCircle2}
+          color="#3B82F6"
+          trend="+1.2%"
+          delay={0.1}
+        />
+        <StatCard
+          label="回复率"
+          value={`${totalRepliedRate}%`}
+          icon={MessageCircle}
+          color="#8B5CF6"
+          trend="+3.2%"
+          delay={0.2}
+        />
+        <StatCard
+          label="转化率"
+          value="8.7%"
+          icon={TrendingUp}
+          color="#F59E0B"
+          trend="+1.5%"
+          delay={0.3}
+        />
       </div>
 
       {/* Send Records Table */}
@@ -726,7 +1434,7 @@ function SendRecords() {
         <div className="p-5 border-b border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <h3 className="font-semibold text-gray-900">发送记录</h3>
-            <span className="text-sm text-gray-500">共 {sendRecords.length} 条</span>
+            <span className="text-sm text-gray-500">共 {records.length} 条</span>
           </div>
           <div className="flex gap-2">
             <button className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2">
@@ -754,7 +1462,26 @@ function SendRecords() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {sendRecords.map((record, index) => (
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-12 text-center">
+                    <Loader2 className="w-8 h-8 animate-spin text-emerald-500 mx-auto" />
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-12 text-center text-red-500">
+                    {error}
+                  </td>
+                </tr>
+              ) : records.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-12 text-center text-gray-500">
+                    暂无发送记录
+                  </td>
+                </tr>
+              ) : (
+              records.map((record, index) => (
                 <motion.tr
                   key={record.id}
                   initial={{ opacity: 0, x: -10 }}
@@ -765,28 +1492,28 @@ function SendRecords() {
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center font-medium text-xs">
-                        {record.customerName[0]}
+                        {(record.lead_name || 'U')[0]}
                       </div>
-                      <span className="font-medium text-gray-900">{record.customerName}</span>
+                      <span className="font-medium text-gray-900">{record.lead_name || 'Unknown'}</span>
                     </div>
                   </td>
                   <td className="px-5 py-4">
-                    <PlatformBadge platform={record.platform} />
+                    <PlatformBadge platform={record.platform || 'Unknown'} />
                   </td>
                   <td className="px-5 py-4">
-                    <span className="text-sm text-gray-700">{record.templateName}</span>
+                    <span className="text-sm text-gray-700">{record.template_name || 'Unknown'}</span>
                   </td>
                   <td className="px-5 py-4">
-                    <StatusBadge status={record.status} />
+                    <StatusBadge status={getStatusBadge(record.status)} />
                   </td>
                   <td className="px-5 py-4">
-                    <span className="text-sm text-gray-500">{record.sendTime}</span>
+                    <span className="text-sm text-gray-500">{record.send_time || '-'}</span>
                   </td>
                   <td className="px-5 py-4">
-                    {record.status === '已回复' ? (
+                    {record.status === 'REPLIED' ? (
                       <div className="flex items-center gap-2">
-                        <span className="text-sm text-emerald-600">{record.responseTime}</span>
-                        {record.readStatus && (
+                        <span className="text-sm text-emerald-600">{record.response_time || '-'}</span>
+                        {record.read_status && (
                           <Eye className="w-4 h-4 text-emerald-500" />
                         )}
                       </div>
@@ -808,7 +1535,8 @@ function SendRecords() {
                     </div>
                   </td>
                 </motion.tr>
-              ))}
+              )))
+            }
             </tbody>
           </table>
         </div>
@@ -818,17 +1546,72 @@ function SendRecords() {
 }
 
 // ============= Tab 3: 效果追踪 =============
-function EffectTracking() {
-  const [timeRange, setTimeRange] = useState('7d')
+export function EffectTracking() {
+  const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d'>('7d')
+  const [stats, setStats] = useState<EffectTrackingStats | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const token = tokenStorage.get()
+    if (!token) {
+      setError('未登录')
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError(null)
+    effectTracking.getStats(token, timeRange)
+      .then(data => {
+        setStats(data)
+        setLoading(false)
+      })
+      .catch(err => {
+        setError(err.message || '获取数据失败')
+        setLoading(false)
+      })
+  }, [timeRange])
+
+  const formatNumber = (num: number) => {
+    if (num >= 10000) {
+      return (num / 10000).toFixed(1) + 'w'
+    }
+    return num.toLocaleString()
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+        <span className="ml-2 text-sm text-gray-500">加载中...</span>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <AlertCircle className="w-6 h-6 text-red-500" />
+        <span className="ml-2 text-sm text-red-500">{error}</span>
+      </div>
+    )
+  }
+
+  const trendsData = stats?.trends?.map(t => ({
+    date: t.date.slice(5),
+    发送数: t.sent,
+    回复数: t.replied
+  })) || []
 
   return (
     <div className="space-y-6">
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="本周触达" value="12,458" icon={Send} color="#10B981" trend="+15.3%" delay={0} />
-        <StatCard label="平均送达率" value="96.8%" icon={CheckCircle2} color="#3B82F6" trend="+1.2%" delay={0.1} />
-        <StatCard label="平均回复率" value="23.5%" icon={MessageCircle} color="#8B5CF6" trend="+3.2%" delay={0.2} />
-        <StatCard label="转化客户" value="1,086" icon={Users} color="#F59E0B" trend="+8.7%" delay={0.3} />
+        <StatCard label="本周触达" value={formatNumber(stats?.total_reach || 0)} icon={Send} color="#10B981" trend="" delay={0} />
+        <StatCard label="回复率" value={`${stats?.reply_rate || 0}%`} icon={CheckCircle2} color="#3B82F6" trend="" delay={0.1} />
+        <StatCard label="平均回复率" value={`${stats?.reply_rate || 0}%`} icon={MessageCircle} color="#8B5CF6" trend="" delay={0.2} />
+        <StatCard label="转化客户" value={formatNumber(stats?.converted_count || 0)} icon={Users} color="#F59E0B" trend="" delay={0.3} />
       </div>
 
       {/* Charts Row */}
@@ -869,7 +1652,7 @@ function EffectTracking() {
 
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={reachTrendData}>
+              <AreaChart data={trendsData}>
                 <defs>
                   <linearGradient id="color发送" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
@@ -917,8 +1700,8 @@ function EffectTracking() {
                 <BarChart3 className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900">送达分析</h3>
-                <p className="text-xs text-gray-500">消息送达情况统计</p>
+                <h3 className="font-semibold text-gray-900">发送分析</h3>
+                <p className="text-xs text-gray-500">消息发送情况统计</p>
               </div>
             </div>
             <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600">
@@ -931,7 +1714,7 @@ function EffectTracking() {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={deliveryRateData}
+                    data={stats?.send_distribution || []}
                     cx="50%"
                     cy="50%"
                     innerRadius={50}
@@ -939,28 +1722,28 @@ function EffectTracking() {
                     paddingAngle={4}
                     dataKey="value"
                   >
-                    {deliveryRateData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    {(stats?.send_distribution || []).map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.name === '发送成功' ? '#10B981' : '#EF4444'} />
                     ))}
                   </Pie>
                 </PieChart>
               </ResponsiveContainer>
             </div>
             <div className="flex-1 space-y-3">
-              {deliveryRateData.map((item) => (
+              {(stats?.send_distribution || []).map((item) => (
                 <div key={item.name} className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.name === '发送成功' ? '#10B981' : '#EF4444' }} />
                     <span className="text-sm text-gray-600">{item.name}</span>
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="w-24 h-2 bg-gray-100 rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${item.value}%`, backgroundColor: item.color }}
+                        style={{ width: `${item.value}%`, backgroundColor: item.name === '发送成功' ? '#10B981' : '#EF4444' }}
                       />
                     </div>
-                    <span className="text-sm font-medium text-gray-900 w-10 text-right">{item.value}%</span>
+                    <span className="text-sm font-medium text-gray-900 w-10 text-right">{item.value}</span>
                   </div>
                 </div>
               ))}
@@ -995,7 +1778,7 @@ function EffectTracking() {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={replyRateData}
+                    data={stats?.reply_distribution || []}
                     cx="50%"
                     cy="50%"
                     innerRadius={50}
@@ -1003,28 +1786,23 @@ function EffectTracking() {
                     paddingAngle={4}
                     dataKey="value"
                   >
-                    {replyRateData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    {(stats?.reply_distribution || []).map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.name === '已回复' ? '#10B981' : '#6B7280'} />
                     ))}
                   </Pie>
                 </PieChart>
               </ResponsiveContainer>
             </div>
             <div className="flex-1 space-y-4">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-emerald-500" />
-                  <span className="text-sm font-medium text-gray-900">已回复</span>
+              {(stats?.reply_distribution || []).map((item) => (
+                <div key={item.name} className="flex items-center justify-between p-3 rounded-xl" style={{ backgroundColor: item.name === '已回复' ? '#ECFDF5' : '#F9FAFB' }}>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.name === '已回复' ? '#10B981' : '#6B7280' }} />
+                    <span className="text-sm font-medium text-gray-900">{item.name}</span>
+                  </div>
+                  <span className="text-lg font-bold" style={{ color: item.name === '已回复' ? '#10B981' : '#6B7280' }}>{item.value}</span>
                 </div>
-                <span className="text-lg font-bold text-emerald-600">23.5%</span>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-gray-400" />
-                  <span className="text-sm font-medium text-gray-900">未回复</span>
-                </div>
-                <span className="text-lg font-bold text-gray-600">76.5%</span>
-              </div>
+              ))}
             </div>
           </div>
         </motion.div>
@@ -1049,13 +1827,13 @@ function EffectTracking() {
           </div>
 
           <div className="space-y-4">
-            {conversionData.map((item, index) => (
+            {(stats?.conversion_distribution || []).map((item, index) => (
               <div key={item.name} className="flex items-center gap-4">
                 <div className="w-20 text-sm text-gray-600">{item.name}</div>
                 <div className="flex-1 h-6 bg-gray-100 rounded-full overflow-hidden">
                   <motion.div
                     initial={{ width: 0 }}
-                    animate={{ width: `${(item.count / 1000) * 100}%` }}
+                    animate={{ width: `${Math.min((item.count / (stats?.converted_count || 1)) * 100, 100)}%` }}
                     transition={{ delay: 0.7 + index * 0.1, duration: 0.5 }}
                     className="h-full rounded-full flex items-center justify-end pr-2"
                     style={{ backgroundColor: item.color }}
@@ -1088,29 +1866,31 @@ function EffectTracking() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: '平均响应时间', value: '2.3h', icon: Clock, color: '#10B981', trend: '-15.8%' },
-            { label: '消息打开率', value: '89.2%', icon: Eye, color: '#3B82F6', trend: '+2.3%' },
-            { label: '链接点击率', value: '34.5%', icon: ChevronRight, color: '#8B5CF6', trend: '+5.7%' },
-            { label: '最终转化率', value: '8.7%', icon: CheckCircle2, color: '#F59E0B', trend: '+1.5%' },
-          ].map((metric, index) => (
-            <div key={metric.label} className="p-4 rounded-xl border border-gray-100">
-              <div className="flex items-center justify-between mb-3">
-                <div
-                  className="w-10 h-10 rounded-xl flex items-center justify-center"
-                  style={{ backgroundColor: `${metric.color}15` }}
-                >
-                  <metric.icon className="w-5 h-5" style={{ color: metric.color }} />
-                </div>
-                <span className="text-xs font-medium text-green-600 bg-green-50 px-2 py-1 rounded-full">
-                  {metric.trend}
-                </span>
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="p-4 rounded-xl border border-gray-100">
+            <div className="flex items-center justify-between mb-3">
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                style={{ backgroundColor: '#3B82F615' }}
+              >
+                <MessageCircle className="w-5 h-5" style={{ color: '#3B82F6' }} />
               </div>
-              <div className="text-2xl font-bold text-gray-900 mb-1">{metric.value}</div>
-              <div className="text-sm text-gray-500">{metric.label}</div>
             </div>
-          ))}
+            <div className="text-2xl font-bold text-gray-900 mb-1">{stats?.effect_metrics?.reply_rate || 0}%</div>
+            <div className="text-sm text-gray-500">回复率</div>
+          </div>
+          <div className="p-4 rounded-xl border border-gray-100">
+            <div className="flex items-center justify-between mb-3">
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                style={{ backgroundColor: '#F59E0B15' }}
+              >
+                <CheckCircle2 className="w-5 h-5" style={{ color: '#F59E0B' }} />
+              </div>
+            </div>
+            <div className="text-2xl font-bold text-gray-900 mb-1">{stats?.effect_metrics?.conversion_rate || 0}%</div>
+            <div className="text-sm text-gray-500">最终转化率</div>
+          </div>
         </div>
       </motion.div>
     </div>
@@ -1118,15 +1898,14 @@ function EffectTracking() {
 }
 
 // ============= Main Component =============
-type BatchReachTab = 'reach' | 'records' | 'tracking'
+type BatchReachTab = 'reach' | 'records'
 
 const batchReachTabs = [
   { id: 'reach' as BatchReachTab, label: '批量触达', icon: Send, description: '选择客户、配置模板、批量发送消息' },
   { id: 'records' as BatchReachTab, label: '发送记录', icon: FileText, description: '查看发送历史和状态追踪' },
-  { id: 'tracking' as BatchReachTab, label: '效果追踪', icon: BarChart3, description: '分析触达效果和转化数据' },
 ]
 
-export default function BatchReachModule() {
+function BatchReachModuleWrapper() {
   const [activeTab, setActiveTab] = useState<BatchReachTab>('reach')
 
   return (
@@ -1180,9 +1959,21 @@ export default function BatchReachModule() {
         >
           {activeTab === 'reach' && <BatchReach />}
           {activeTab === 'records' && <SendRecords />}
-          {activeTab === 'tracking' && <EffectTracking />}
         </motion.div>
       </AnimatePresence>
     </div>
+  )
+}
+
+export default function BatchReachModule() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+        <span className="ml-2 text-sm text-gray-500">加载中...</span>
+      </div>
+    }>
+      <BatchReachModuleWrapper />
+    </Suspense>
   )
 }

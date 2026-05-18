@@ -585,6 +585,52 @@ class NFCTouchLog(BaseModel):
     result = TextField(null=True)
 
 
+class BatchMessageTemplate(BaseModel):
+    """批量消息模板"""
+
+    class Meta:
+        table_name = "batch_message_templates"
+
+    id = CharField(max_length=64, primary_key=True)
+    name = CharField(max_length=100, null=True)
+    content = TextField(null=True)
+    category = CharField(max_length=50, null=True)
+    usage_count = IntegerField(default=0)
+    effect_score = FloatField(default=0.0)
+    company = DeferredForeignKey("Company", null=True)
+
+
+class BatchSendRecord(BaseModel):
+    """批量发送记录"""
+
+    class Meta:
+        table_name = "batch_send_records"
+
+    id = CharField(max_length=64, primary_key=True)
+    lead_id = DeferredForeignKey("Lead", null=True)
+    template_id = DeferredForeignKey("BatchMessageTemplate", null=True)
+    platform = CharField(max_length=50, null=True)
+    status = CharField(max_length=20, default="PENDING")
+    send_time = DateTimeField(null=True)
+    response_time = DateTimeField(null=True)
+    read_status = BooleanField(default=False)
+    company = DeferredForeignKey("Company", null=True)
+
+
+class BatchSendStrategy(BaseModel):
+    """发送策略"""
+
+    class Meta:
+        table_name = "batch_send_strategies"
+
+    id = CharField(max_length=64, primary_key=True)
+    name = CharField(max_length=100, null=True)
+    type = CharField(max_length=20, null=True)
+    config = TextField(null=True)
+    status = CharField(max_length=20, default="ACTIVE")
+    company = DeferredForeignKey("Company", null=True)
+
+
 def create_tables():
     """创建所有表"""
     db = get_sync_db()
@@ -599,6 +645,7 @@ def create_tables():
         DMAggregation, Consultation, KnowledgeBase,
         Workflow, WorkflowExecution, Task,
         NFCCard, NFCTouchLog,
+        BatchMessageTemplate, BatchSendRecord, BatchSendStrategy,
     ])
     
 

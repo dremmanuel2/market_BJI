@@ -13,6 +13,7 @@ from app.models.models import (
     Lead, LeadTask, CustomerTag, LeadTag,
     AIEmployee, QuickReply, SalesScript,
     KnowledgeBase, Task as TaskModel,
+    BatchMessageTemplate, BatchSendRecord, BatchSendStrategy,
 )
 
 
@@ -238,4 +239,84 @@ class QuickReplyRepository(BaseRepository):
         return list(self.model.select().where(
             (self.model.company == company_id) &
             self.model.keyword.contains(keyword)
+        ))
+
+
+class BatchMessageTemplateRepository(BaseRepository):
+    """批量消息模板 Repository"""
+
+    model = BatchMessageTemplate
+
+    def get_by_company(self, company_id: int) -> List[BatchMessageTemplate]:
+        """根据公司获取"""
+        return list(self.model.select().where(self.model.company == company_id))
+
+    def get_by_category(self, category: str, company_id: int) -> List[BatchMessageTemplate]:
+        """根据分类获取"""
+        return list(self.model.select().where(
+            (self.model.category == category) & (self.model.company == company_id)
+        ))
+
+    def increment_usage(self, template_id: str) -> None:
+        """增加使用次数"""
+        obj = self.get_by_id(template_id)
+        if obj:
+            obj.usage_count = (obj.usage_count or 0) + 1
+            obj.save()
+
+
+class BatchSendRecordRepository(BaseRepository):
+    """批量发送记录 Repository"""
+
+    model = BatchSendRecord
+
+    def get_by_lead(self, lead_id: str, company_id: int) -> List[BatchSendRecord]:
+        """根据线索获取发送记录"""
+        return list(self.model.select().where(
+            (self.model.lead_id == lead_id) & (self.model.company == company_id)
+        ))
+
+    def get_by_company(self, company_id: int, limit: int = 100) -> List[BatchSendRecord]:
+        """根据公司获取发送记录"""
+        return list(self.model.select().where(
+            self.model.company == company_id
+        ).limit(limit))
+
+    def get_stats_by_company(self, company_id: int) -> dict:
+        """获取公司的发送统计"""
+        total = self.model.select().where(self.model.company == company_id).count()
+        sent = self.model.select().where(
+            (self.model.company == company_id) & (self.model.status == 'SENT')
+        ).count()
+        delivered = self.model.select().where(
+            (self.model.company == company_id) & (self.model.status == 'DELIVERED')
+        ).count()
+        replied = self.model.select().where(
+            (self.model.company == company_id) & (self.model.status == 'REPLIED')
+        ).count()
+        failed = self.model.select().where(
+            (self.model.company == company_id) & (self.model.status == 'FAILED')
+        ).count()
+        return {
+            'total': total,
+            'sent': sent,
+            'delivered': delivered,
+            'replied': replied,
+            'failed': failed
+        }
+
+
+class BatchSendStrategyRepository(BaseRepository):
+    """发送策略 Repository"""
+
+    model = BatchSendStrategy
+
+    def get_by_company(self, company_id: int) -> List[BatchSendStrategy]:
+        """根据公司获取"""
+        return list(self.model.select().where(self.model.company == company_id))
+
+    def get_active(self, company_id: int) -> List[BatchSendStrategy]:
+        """获取激活的策略"""
+        return list(self.model.select().where(
+            (self.model.status == 'ACTIVE') & (self.model.company == company_id)
         ))

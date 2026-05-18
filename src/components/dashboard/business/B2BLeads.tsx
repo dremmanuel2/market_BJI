@@ -16,7 +16,7 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, BarChart, Bar, LineChart, Line
 } from 'recharts'
-import { gaodeCollection, tokenStorage, Merchant, MerchantSearchResponse, CollectionTask, CollectionStats, PaginatedResponse } from '@/lib/api'
+import { gaodeCollection, enterpriseCollection, tokenStorage, Merchant, MerchantSearchResponse, CollectionTask, CollectionStats, PaginatedResponse, b2bOverview, B2BOverviewResponse, B2BStatsItem, B2BTrendItem, B2BIndustryItem, B2BRegionItem, B2BIntentionItem, EnterpriseCollectionTask, EnterpriseResultItem, EnterpriseStats, GaodeCollectionTask } from '@/lib/api'
 
 // ============= City Multi-Select Data =============
 const provinceCityData: Record<string, string[]> = {
@@ -447,70 +447,287 @@ function CategoryIcon({ category }: { category: string }) {
   )
 }
 
+
 // ============= Tab 1: 企业获客 =============
 function EnterpriseAcquisition() {
+  const token = tokenStorage.get()
+
   const [keyword, setKeyword] = useState('')
-  const [selectedEnterprises, setSelectedEnterprises] = useState<number[]>([])
+  const [selectedEnterprises, setSelectedEnterprises] = useState<string[]>([])
   const [searchFocused, setSearchFocused] = useState(false)
   const [industryFilter, setIndustryFilter] = useState('全部')
   const [regionFilter, setRegionFilter] = useState('全部')
 
+  const [tasks, setTasks] = useState<EnterpriseCollectionTask[]>([])
+  const [selectedTask, setSelectedTask] = useState<EnterpriseCollectionTask | null>(null)
+  const [enterprises, setEnterprises] = useState<EnterpriseResultItem[]>([])
+  const [stats, setStats] = useState<EnterpriseStats | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [creatingTask, setCreatingTask] = useState(false)
+  const [tasksLoading, setTasksLoading] = useState(false)
+
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [taskPage, setTaskPage] = useState(1)
+  const [taskTotalPages, setTaskTotalPages] = useState(1)
+  const [taskTotal, setTaskTotal] = useState(0)
+
+  const pageSize = 10
+  const taskPageSize = 10
+
   const industries = ['全部', '科技服务', '国际贸易', '智能制造', '品牌管理', '信息技术', '文化传媒']
   const regions = ['全部', '北京市', '上海市', '深圳市', '广州市', '杭州市', '成都市']
 
-  const toggleEnterprise = (id: number) => {
+  const selectedTaskRef = useRef<EnterpriseCollectionTask | null>(null)
+  useEffect(() => { selectedTaskRef.current = selectedTask }, [selectedTask])
+
+  const fetchStats = async () => {
+    if (!token) return
+    try {
+      const data = await enterpriseCollection.getStats(token)
+      setStats(data)
+    } catch (error) {
+      console.error('获取统计数据失败:', error)
+    }
+  }
+
+  const fetchTasks = async (pageNum: number = 1) => {
+    if (!token) return
+    setTasksLoading(true)
+    try {
+      const data = await enterpriseCollection.listTasks(token, pageNum, taskPageSize)
+      setTasks(data.items)
+      setTaskPage(data.page)
+      setTaskTotalPages(data.total_pages)
+      setTaskTotal(data.total)
+    } catch (error) {
+      console.error('获取任务列表失败:', error)
+    } finally {
+      setTasksLoading(false)
+    }
+  }
+
+  const fetchEnterprises = async (taskId: string, pageNum: number = 1) => {
+    if (!token) return
+    setLoading(true)
+    try {
+      const data = await enterpriseCollection.getEnterprises(token, taskId, pageNum, pageSize)
+      setEnterprises(data.items)
+      setTotal(data.total)
+      setTotalPages(data.total_pages)
+      setPage(pageNum)
+    } catch (error) {
+      console.error('获取企业列表失败:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const pollTaskStatus = async (taskId: string) => {
+    if (!token) return
+    try {
+      const status = await enterpriseCollection.getTaskStatus(token, taskId)
+      setTasks(prev => prev.map(t =>
+        t.id === taskId ? { ...t, status: status.status as EnterpriseCollectionTask['status'] } : t
+      ))
+      if (selectedTaskRef.current?.id === taskId && (status.status === 'COMPLETED' || status.status === 'RUNNING')) {
+        fetchEnterprises(taskId, 1)
+      }
+    } catch (error) {
+      console.error('轮询任务状态失败:', error)
+    }
+  }
+
+  useEffect(() => {
+    if (token) {
+      fetchStats()
+      fetchTasks()
+    }
+  }, [token])
+
+  useEffect(() => {
+    if (tasks.length > 0 && !selectedTask) {
+      const firstTask = tasks[0]
+      setSelectedTask(firstTask)
+      fetchEnterprises(firstTask.id, 1)
+    }
+  }, [tasks, selectedTask])
+
+  useEffect(() => {
+    const runningTasks = tasks.filter(t => t.status === 'RUNNING' || t.status === 'PENDING')
+    if (runningTasks.length === 0) return
+
+    const interval = setInterval(() => {
+      runningTasks.forEach(t => pollTaskStatus(t.id))
+    }, 3000)
+
+    return () => clearInterval(interval)
+  }, [tasks, token])
+
+  const handleCreateTask = async () => {
+    if (!token) return
+    setCreatingTask(true)
+    try {
+      const task = await enterpriseCollection.createTask(token, {
+        keywords: keyword || undefined,
+        industry: industryFilter !== '全部' ? industryFilter : undefined,
+        region: regionFilter !== '全部' ? regionFilter : undefined,
+      })
+
+      setTasks(prev => [task, ...prev])
+      setSelectedTask(task)
+      setKeyword('')
+
+      pollTaskStatus(task.id)
+    } catch (error) {
+      console.error('创建任务失败:', error)
+    } finally {
+      setCreatingTask(false)
+    }
+  }
+
+  const handleDeleteTask = async (taskId: string) => {
+    if (!token) return
+    try {
+      await enterpriseCollection.deleteTask(token, taskId)
+      setTasks(prev => prev.filter(t => t.id !== taskId))
+      if (selectedTask?.id === taskId) {
+        setSelectedTask(null)
+        setEnterprises([])
+      }
+      fetchStats()
+    } catch (error) {
+      console.error('删除任务失败:', error)
+    }
+  }
+
+  const handleStopTask = async (taskId: string) => {
+    if (!token) return
+    try {
+      await enterpriseCollection.stopTask(token, taskId)
+      setTasks(prev => prev.map(t =>
+        t.id === taskId ? { ...t, status: 'STOPPED' as const } : t
+      ))
+    } catch (error) {
+      console.error('停止任务失败:', error)
+    }
+  }
+
+  const handleSelectTask = (task: EnterpriseCollectionTask) => {
+    setSelectedTask(task)
+    fetchEnterprises(task.id, 1)
+  }
+
+  const toggleEnterprise = (id: string) => {
     setSelectedEnterprises(prev =>
       prev.includes(id) ? prev.filter(e => e !== id) : [...prev, id]
     )
   }
 
   const toggleAll = () => {
-    if (selectedEnterprises.length === enterpriseListData.length) {
+    if (selectedEnterprises.length === enterprises.length) {
       setSelectedEnterprises([])
     } else {
-      setSelectedEnterprises(enterpriseListData.map(e => e.id))
+      setSelectedEnterprises(enterprises.map(e => e.id))
     }
   }
 
+  const handleExport = async () => {
+    if (!token) return
+    try {
+      await enterpriseCollection.exportEnterprises(token, {
+        keyword: keyword || undefined,
+        industry: industryFilter !== '全部' ? industryFilter : undefined,
+        region: regionFilter !== '全部' ? regionFilter : undefined,
+      })
+    } catch (error) {
+      console.error('导出失败:', error)
+    }
+  }
+
+  const getTaskStatusLabel = (status: string) => {
+    const map: Record<string, string> = {
+      'PENDING': '等待中',
+      'RUNNING': '采集中',
+      'COMPLETED': '已完成',
+      'FAILED': '失败',
+      'STOPPED': '已停止',
+    }
+    return map[status] || status
+  }
+
+  const getIntentLevelBadge = (level: string) => {
+    const map: Record<string, { bg: string, text: string, label: string }> = {
+      'HIGH': { bg: 'bg-red-100', text: 'text-red-600', label: '高意向' },
+      'MEDIUM': { bg: 'bg-amber-100', text: 'text-amber-600', label: '中意向' },
+      'LOW': { bg: 'bg-gray-100', text: 'text-gray-600', label: '低意向' },
+    }
+    return map[level] || { bg: 'bg-gray-100', text: 'text-gray-600', label: '未知' }
+  }
+
+  const enterpriseStats = stats ? [
+    { label: '采集任务', value: stats.total_tasks.toString(), icon: Building2, color: '#10B981', trend: stats.tasks_trend >= 0 ? `+${stats.tasks_trend}` : stats.tasks_trend.toString() },
+    { label: '企业总数', value: stats.total_enterprises.toLocaleString(), icon: Factory, color: '#3B82F6', trend: stats.enterprises_trend >= 0 ? `+${stats.enterprises_trend}` : stats.enterprises_trend.toString() },
+    { label: '高意向企业', value: stats.high_intent_count.toString(), icon: Target, color: '#F59E0B', trend: `+${stats.pending_trend}` },
+    { label: '待处理', value: stats.pending_count.toString(), icon: Clock, color: '#8B5CF6', trend: stats.pending_trend >= 0 ? `+${stats.pending_trend}` : stats.pending_trend.toString() },
+  ] : b2bStats.enterprise
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {enterpriseStats.map((stat, idx) => (
+          <StatCard key={idx} {...stat} delay={idx * 0.1} />
+        ))}
+      </div>
+
       {/* Search & Filter Bar */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white rounded-2xl p-5 border border-gray-100"
+        className="bg-white rounded-2xl p-4 border border-gray-100"
       >
-        <div className="flex flex-col lg:flex-row gap-4">
-          <div className="flex-1 relative">
-            <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 transition-colors ${searchFocused ? 'text-emerald-500' : 'text-gray-400'}`} />
-            <input
-              type="text"
-              placeholder="输入关键词搜索企业名称、法人、所属行业..."
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-              className={`w-full pl-12 pr-4 py-3 rounded-xl border transition-all outline-none ${
-                searchFocused
-                  ? 'border-emerald-500 ring-2 ring-emerald-500/10'
-                  : 'border-gray-200 hover:border-gray-300'
-              }`}
-            />
+        <div className="flex items-center gap-4 flex-wrap">
+          <div className="flex-1 min-w-[200px]">
+            <div className="relative">
+              <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${searchFocused ? 'text-emerald-500' : 'text-gray-400'}`} />
+              <input
+                type="text"
+                placeholder="输入关键词搜索企业名称、法人、所属行业..."
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                className={`w-full pl-9 pr-3 py-3 rounded-xl border transition-all outline-none text-sm ${
+                  searchFocused
+                    ? 'border-emerald-500 ring-2 ring-emerald-500/10'
+                    : 'border-gray-200 hover:border-gray-300'
+                }`}
+              />
+            </div>
           </div>
-          <div className="flex gap-3">
-            <button className="px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center gap-2">
-              <Search className="w-4 h-4" />
-              开始采集
-            </button>
-            <button className="px-5 py-3 rounded-xl border border-gray-200 text-gray-700 font-medium hover:bg-gray-50 transition-colors flex items-center gap-2">
-              <Filter className="w-4 h-4" />
-              筛选条件
-            </button>
-          </div>
+          <button
+            onClick={handleCreateTask}
+            disabled={creatingTask}
+            className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+          >
+            {creatingTask ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                创建中...
+              </>
+            ) : (
+              <>
+                <Search className="w-4 h-4" />
+                开始采集
+              </>
+            )}
+          </button>
         </div>
 
         {/* Quick Filters */}
-        <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-gray-100">
+        <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-gray-100">
           <span className="text-sm text-gray-500 flex items-center">行业:</span>
           {industries.map((industry) => (
             <button
@@ -526,7 +743,7 @@ function EnterpriseAcquisition() {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-2 mt-3">
+        <div className="flex flex-wrap gap-2 mt-2">
           <span className="text-sm text-gray-500 flex items-center">地区:</span>
           {regions.map((region) => (
             <button
@@ -544,24 +761,153 @@ function EnterpriseAcquisition() {
         </div>
       </motion.div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {b2bStats.enterprise.map((stat, index) => (
-          <StatCard key={stat.label} {...stat} delay={index * 0.1} />
-        ))}
-      </div>
-
-      {/* Main Content */}
+      {/* Main Content - Left Task List, Right Enterprise List */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Enterprise List */}
+        {/* Task List - Left Side */}
+        <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+          <div className="p-4 border-b border-gray-100">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+                  <FileText className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">采集任务</h3>
+                  <p className="text-xs text-gray-500">企业信息采集任务实时监控</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleCreateTask}
+                  disabled={creatingTask}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-medium hover:bg-emerald-100 transition-colors flex items-center gap-1 disabled:opacity-50"
+                >
+                  <Plus className="w-3 h-3" />
+                  新建
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Task Items */}
+          <div className="p-4 space-y-3 max-h-[400px] overflow-y-auto">
+            {tasksLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+              </div>
+            ) : tasks.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-8">暂无采集任务</p>
+            ) : (
+              tasks.map((task) => (
+                <div
+                  key={task.id}
+                  onClick={() => handleSelectTask(task)}
+                  className={`p-3 rounded-xl border hover:shadow-sm transition-all cursor-pointer ${
+                    selectedTask?.id === task.id
+                      ? 'border-emerald-500 bg-emerald-50'
+                      : 'border-gray-100 hover:border-emerald-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Building2 className="w-4 h-4 text-emerald-600" />
+                        <span className="text-sm font-medium text-gray-900">{task.keywords || '未命名任务'}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-xs ${
+                          task.status === 'RUNNING' ? 'bg-blue-100 text-blue-600' :
+                          task.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-600' :
+                          task.status === 'PENDING' ? 'bg-amber-100 text-amber-600' :
+                          task.status === 'FAILED' ? 'bg-red-100 text-red-600' :
+                          'bg-gray-100 text-gray-600'
+                        }`}>
+                          {getTaskStatusLabel(task.status)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <span><span className="text-gray-700 font-medium">{task.collected_enterprises}</span>/{task.total_enterprises} 企业</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {task.status === 'RUNNING' || task.status === 'PENDING' ? (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleStopTask(task.id) }}
+                          className="p-1.5 rounded-lg hover:bg-red-50 transition-colors text-gray-400 hover:text-red-600"
+                          title="停止"
+                        >
+                          <Pause className="w-3.5 h-3.5" />
+                        </button>
+                      ) : null}
+                      <button
+                        onClick={(e) => { e.stopPropagation(); handleDeleteTask(task.id) }}
+                        className="p-1.5 rounded-lg hover:bg-red-50 transition-colors text-gray-400 hover:text-red-600"
+                        title="删除"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  {task.status === 'RUNNING' && (
+                    <div className="mt-2">
+                      <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-500 transition-all duration-300"
+                          style={{ width: `${task.progress}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Task List Pagination */}
+          <div className="flex items-center justify-center gap-2 py-4 border-t border-gray-100">
+            <button
+              onClick={() => fetchTasks(taskPage - 1)}
+              disabled={taskPage <= 1}
+              className="w-8 h-8 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+            >
+              <ChevronRight className="w-4 h-4 rotate-180" />
+            </button>
+            {Array.from({ length: Math.min(taskTotalPages, 3) }, (_, i) => {
+              const pageNum = i + 1
+              return (
+                <button
+                  key={pageNum}
+                  onClick={() => fetchTasks(pageNum)}
+                  className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
+                    taskPage === pageNum
+                      ? 'bg-emerald-500 text-white'
+                      : 'border border-gray-200 text-gray-600 hover:bg-gray-100'
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              )
+            })}
+            <button
+              onClick={() => fetchTasks(taskPage + 1)}
+              disabled={taskPage >= taskTotalPages}
+              className="w-8 h-8 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Enterprise List - Right Side */}
         <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 overflow-hidden">
-          <div className="p-5 border-b border-gray-100 flex items-center justify-between">
+          <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-3">
               <h3 className="font-semibold text-gray-900">企业列表</h3>
-              <span className="text-sm text-gray-500">共 {enterpriseListData.length} 家</span>
+              <span className="text-sm text-gray-500">共 {total} 家</span>
             </div>
             <div className="flex gap-2">
-              <button className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2">
+              <button
+                onClick={handleExport}
+                className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2"
+              >
                 <Download className="w-4 h-4" />
                 导出
               </button>
@@ -575,210 +921,157 @@ function EnterpriseAcquisition() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-5 py-3 text-left">
-                    <input
-                      type="checkbox"
-                      checked={selectedEnterprises.length === enterpriseListData.length}
-                      onChange={toggleAll}
-                      className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
-                    />
-                  </th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">企业信息</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">注册资本</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">行业</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
-                  <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {enterpriseListData.map((enterprise, index) => (
-                  <motion.tr
-                    key={enterprise.id}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.05 }}
-                    className="hover:bg-gray-50 transition-colors"
-                  >
-                    <td className="px-5 py-4">
-                      <input
-                        type="checkbox"
-                        checked={selectedEnterprises.includes(enterprise.id)}
-                        onChange={() => toggleEnterprise(enterprise.id)}
-                        className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
-                      />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center font-medium text-sm">
-                          <Building2 className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-medium text-gray-900">{enterprise.name}</div>
-                          <div className="text-xs text-gray-500 flex items-center gap-1">
-                            <MapPin className="w-3 h-3" />
-                            {enterprise.location}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className="text-sm font-medium text-gray-700">{enterprise.registeredCapital}</span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
-                        {enterprise.industry}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <StatusBadge status={enterprise.status} />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-1">
-                        <button className="p-2 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600" title="查看详情">
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button className="p-2 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600" title="联系方式">
-                          <Phone className="w-4 h-4" />
-                        </button>
-                        <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600" title="更多">
-                          <MoreHorizontal className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </motion.tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination */}
-          <div className="p-4 border-t border-gray-100 flex items-center justify-between">
-            <div className="text-sm text-gray-500">
-              显示 1-{enterpriseListData.length} 条，共 {enterpriseListData.length} 条
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
             </div>
-            <div className="flex items-center gap-2">
-              <button className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50" disabled>
-                上一页
-              </button>
-              <button className="px-3 py-1.5 rounded-lg bg-emerald-500 text-white text-sm">1</button>
-              <button className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">
-                2
-              </button>
-              <button className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">
-                3
-              </button>
-              <button className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">
-                下一页
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Sidebar - Task List & Quick Actions */}
-        <div className="space-y-6">
-          {/* Task Summary */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="bg-white rounded-2xl border border-gray-100 p-5"
-          >
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-                  <FileText className="w-4 h-4 text-white" />
-                </div>
-                <h3 className="font-semibold text-gray-900">采集任务</h3>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-5 py-3 text-left">
+                        <input
+                          type="checkbox"
+                          checked={selectedEnterprises.length === enterprises.length && enterprises.length > 0}
+                          onChange={toggleAll}
+                          className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                        />
+                      </th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">企业信息</th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">注册资本</th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">行业</th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">联系方式</th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">意向度</th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {enterprises.map((enterprise, index) => {
+                      const intentBadge = getIntentLevelBadge(enterprise.intent_level)
+                      return (
+                        <motion.tr
+                          key={enterprise.id}
+                          initial={{ opacity: 0, x: -10 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: index * 0.05 }}
+                          className="hover:bg-gray-50 transition-colors"
+                        >
+                          <td className="px-5 py-4">
+                            <input
+                              type="checkbox"
+                              checked={selectedEnterprises.includes(enterprise.id)}
+                              onChange={() => toggleEnterprise(enterprise.id)}
+                              className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                            />
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center font-medium text-sm">
+                                <Building2 className="w-4 h-4" />
+                              </div>
+                              <div>
+                                <div className="font-medium text-gray-900">{enterprise.name}</div>
+                                <div className="text-xs text-gray-500 flex items-center gap-1">
+                                  <MapPin className="w-3 h-3" />
+                                  {enterprise.location || '未知'}
+                                </div>
+                                {enterprise.legal_person && (
+                                  <div className="text-xs text-gray-400 flex items-center gap-1 mt-0.5">
+                                    <Users className="w-3 h-3" />
+                                    {enterprise.legal_person}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className="text-sm font-medium text-gray-700">{enterprise.registered_capital || '-'}</span>
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                              {enterprise.industry || '其他'}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4">
+                            {enterprise.phone ? (
+                              <div className="flex items-center gap-1">
+                                <span className="text-sm text-gray-700">{enterprise.phone}</span>
+                                <a
+                                  href={`tel:${enterprise.phone}`}
+                                  className="p-1 rounded hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
+                                  title="拨打电话"
+                                >
+                                  <Phone className="w-3.5 h-3.5" />
+                                </a>
+                              </div>
+                            ) : (
+                              <span className="text-sm text-gray-400">-</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${intentBadge.bg} ${intentBadge.text}`}>
+                              {intentBadge.label}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-1">
+                              <button className="p-2 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600" title="查看详情">
+                                <Eye className="w-4 h-4" />
+                              </button>
+                              <button className="p-2 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600" title="联系方式">
+                                <Phone className="w-4 h-4" />
+                              </button>
+                              <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600" title="更多">
+                                <MoreHorizontal className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </motion.tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
               </div>
-              <button className="w-7 h-7 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors">
-                <Plus className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="space-y-3">
-              {taskRecords.filter(t => t.type === '企业').map((task) => (
-                <div key={task.id} className="p-3 rounded-xl border border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer group">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="w-4 h-4 text-emerald-600" />
-                      <span className="text-sm font-medium text-gray-900">{task.keyword}</span>
-                    </div>
-                    <span className={`px-2 py-0.5 rounded-full text-xs ${
-                      task.status === '采集中' ? 'bg-blue-100 text-blue-600' :
-                      task.status === '已完成' ? 'bg-emerald-100 text-emerald-600' :
-                      'bg-gray-100 text-gray-600'
-                    }`}>
-                      {task.status}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-gray-500">
-                    <span>企业: {task.results}</span>
-                    <span>意向: {task.intentResults}</span>
-                    <span className="text-emerald-600 font-medium">效率: {task.efficiency}</span>
-                  </div>
+              {/* Pagination */}
+              <div className="p-4 border-t border-gray-100 flex items-center justify-between">
+                <div className="text-sm text-gray-500">
+                  显示 {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, total)} 条，共 {total} 条
                 </div>
-              ))}
-            </div>
-
-            <button className="w-full mt-4 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
-              查看全部任务
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </motion.div>
-
-          {/* Quick Actions */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-            className="bg-white rounded-2xl border border-gray-100 p-5"
-          >
-            <h3 className="font-semibold text-gray-900 mb-4">快捷操作</h3>
-            <div className="grid grid-cols-2 gap-3">
-              <button className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">
-                <Search className="w-4 h-4" />
-                <span className="text-sm font-medium">关键词搜索</span>
-              </button>
-              <button className="flex items-center gap-2 p-3 rounded-xl bg-purple-50 text-purple-700 hover:bg-purple-100 transition-colors">
-                <Map className="w-4 h-4" />
-                <span className="text-sm font-medium">地区筛选</span>
-              </button>
-              <button className="flex items-center gap-2 p-3 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors">
-                <Building2 className="w-4 h-4" />
-                <span className="text-sm font-medium">行业筛选</span>
-              </button>
-              <button className="flex items-center gap-2 p-3 rounded-xl bg-orange-50 text-orange-700 hover:bg-orange-100 transition-colors">
-                <Download className="w-4 h-4" />
-                <span className="text-sm font-medium">批量导出</span>
-              </button>
-            </div>
-          </motion.div>
-
-          {/* Data Source Info */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6 }}
-            className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-5 text-white"
-          >
-            <div className="flex items-center gap-2 mb-3">
-              <Database className="w-5 h-5" />
-              <h3 className="font-semibold">数据来源</h3>
-            </div>
-            <p className="text-sm text-emerald-100 mb-3">
-              企业数据对接天眼查API，实时更新企业工商信息
-            </p>
-            <div className="flex items-center gap-2 text-xs text-emerald-200">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>数据真实可靠</span>
-              <span className="mx-1">·</span>
-              <span>每日更新</span>
-            </div>
-          </motion.div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => selectedTask && fetchEnterprises(selectedTask.id, page - 1)}
+                    disabled={page <= 1}
+                    className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    上一页
+                  </button>
+                  {Array.from({ length: Math.min(totalPages, 3) }, (_, i) => i + 1).map(pageNum => (
+                    <button
+                      key={pageNum}
+                      onClick={() => selectedTask && fetchEnterprises(selectedTask.id, pageNum)}
+                      className={`px-3 py-1.5 rounded-lg text-sm ${
+                        page === pageNum
+                          ? 'bg-emerald-500 text-white'
+                          : 'border border-gray-200 text-gray-600 hover:bg-gray-100'
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => selectedTask && fetchEnterprises(selectedTask.id, page + 1)}
+                    disabled={page >= totalPages}
+                    className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    下一页
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -802,10 +1095,10 @@ function MapAcquisition() {
   const [creatingTask, setCreatingTask] = useState(false)
 
   // 真实任务数据
-  const [tasks, setTasks] = useState<CollectionTask[]>([])
+  const [tasks, setTasks] = useState<GaodeCollectionTask[]>([])
   const [tasksLoading, setTasksLoading] = useState(false)
-  const [selectedTask, setSelectedTask] = useState<CollectionTask | null>(null)
-  const selectedTaskRef = useRef<CollectionTask | null>(null)
+  const [selectedTask, setSelectedTask] = useState<GaodeCollectionTask | null>(null)
+  const selectedTaskRef = useRef<GaodeCollectionTask | null>(null)
   const [taskPage, setTaskPage] = useState(1)
   const [taskPageSize] = useState(5)  // 每页5条任务
   const [taskTotalPages, setTaskTotalPages] = useState(1)
@@ -838,7 +1131,7 @@ function MapAcquisition() {
     setTasksLoading(true)
     try {
       const data = await gaodeCollection.listTasks(token, pageNum, taskPageSize)
-      setTasks(data.items)
+      setTasks(data.items as unknown as GaodeCollectionTask[])
       setTaskPage(data.page)
       setTaskTotalPages(data.total_pages)
       setTaskTotal(data.total)
@@ -872,7 +1165,7 @@ function MapAcquisition() {
     try {
       const status = await gaodeCollection.getTaskStatus(token, taskId)
       setTasks(prev => prev.map(t =>
-        t.id === taskId ? { ...t, ...status } : t
+        t.id === taskId ? { ...t, status: status.status as GaodeCollectionTask['status'] } : t
       ))
       // 如果选择了这个任务，更新商家列表
       if (selectedTaskRef.current?.id === taskId && (status.status === 'COMPLETED' || status.status === 'RUNNING')) {
@@ -930,8 +1223,8 @@ function MapAcquisition() {
         search_type: 'keyword',
       })
 
-      setTasks(prev => [task, ...prev])
-      setSelectedTask(task)
+      setTasks(prev => [task as unknown as GaodeCollectionTask, ...prev])
+      setSelectedTask(task as unknown as GaodeCollectionTask)
       setKeyword('')
       setSelectedTypes([])
       setSelectedCities([])
@@ -976,7 +1269,7 @@ function MapAcquisition() {
   }
 
   // 选择任务查看商家
-  const handleSelectTask = (task: CollectionTask) => {
+  const handleSelectTask = (task: GaodeCollectionTask) => {
     setSelectedTask(task)
     fetchMerchants(task.id, 1)
   }
@@ -1025,468 +1318,454 @@ function MapAcquisition() {
   ] : b2bStats.map
 
   return (
-    <div className="space-y-6">
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {statsCards.map((stat, index) => (
-          <StatCard key={stat.label} {...stat} delay={index * 0.1} />
-        ))}
-      </div>
-
-      {/* Main Content: Left List + Right Config */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Merchant List - Left Side (2/3) */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 overflow-hidden">
-          <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-4">
-            <div className="flex items-center gap-3">
-              <h3 className="font-semibold text-gray-900">商家列表</h3>
-              <span className="text-sm text-gray-500">共 {totalCount} 家</span>
-              {selectedTask && (
-                <span className="text-xs text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">
-                  任务: {selectedTask.keywords || selectedTask.category}
-                </span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => selectedTask && gaodeCollection.exportMerchants(token!, { task_id: selectedTask.id })}
-                disabled={!selectedTask}
-                className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 disabled:opacity-50"
-              >
-                <Download className="w-4 h-4" />
-                导出
-              </button>
-              <button
-                disabled={selectedMerchants.length === 0}
-                className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-sm font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
-              >
-                <Send className="w-4 h-4" />
-                批量触达 ({selectedMerchants.length})
-              </button>
-            </div>
-          </div>
-
-          {!selectedTask ? (
-            <div className="p-12 flex flex-col items-center justify-center">
-              <MapPin className="w-12 h-12 text-gray-300 mb-3" />
-              <p className="text-gray-500">请先在右侧创建采集任务或选择已有任务</p>
-            </div>
-          ) : loading ? (
-            <div className="p-12 flex flex-col items-center justify-center">
-              <Loader2 className="w-8 h-8 animate-spin text-emerald-500 mb-3" />
-              <p className="text-gray-500">正在加载商家数据...</p>
-            </div>
-          ) : merchants.length === 0 ? (
-            <div className="p-12 flex flex-col items-center justify-center">
-              <MapPin className="w-12 h-12 text-gray-300 mb-3" />
-              <p className="text-gray-500">该任务暂无采集结果，请等待采集完成</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-4 py-3 text-left">
-                      <input
-                        type="checkbox"
-                        checked={selectedMerchants.length === merchants.length}
-                        onChange={() => {
-                          if (selectedMerchants.length === merchants.length) {
-                            setSelectedMerchants([])
-                          } else {
-                            setSelectedMerchants(merchants.map(m => m.id))
-                          }
-                        }}
-                        className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
-                      />
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">商家信息</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">地址</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">联系方式</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {merchants.map((merchant, index) => {
-                    const category = getCategoryFromType(merchant.type)
-                    return (
-                      <motion.tr
-                        key={merchant.id}
-                        initial={{ opacity: 0, x: -10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: index * 0.03 }}
-                        className="hover:bg-gray-50 transition-colors"
-                      >
-                        <td className="px-4 py-3">
-                          <input
-                            type="checkbox"
-                            checked={selectedMerchants.includes(merchant.id)}
-                            onChange={() => toggleMerchant(merchant.id)}
-                            className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
-                          />
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <CategoryIcon category={category} />
-                            <div className="min-w-0">
-                              <div className="font-medium text-gray-900 text-sm truncate max-w-[150px]" title={merchant.name || ''}>
-                                {merchant.name || '-'}
-                              </div>
-                              <div className="flex items-center gap-1 mt-0.5">
-                                <span className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-600">{category}</span>
-                                {merchant.cityname && (
-                                  <span className="text-xs text-gray-400 flex items-center gap-1">
-                                    <MapPin className="w-3 h-3" />
-                                    {merchant.cityname}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="text-sm text-gray-600 max-w-[200px] truncate" title={merchant.address || ''}>
-                            {merchant.address || `${merchant.pname || ''}${merchant.cityname || ''}${merchant.adname || ''}`}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="text-sm text-gray-700">{merchant.phone || '-'}</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1">
-                            {merchant.phone ? (
-                              <a
-                                href={`tel:${merchant.phone}`}
-                                className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
-                                title="拨打电话"
-                              >
-                                <Phone className="w-4 h-4" />
-                              </a>
-                            ) : (
-                              <span className="p-1.5 text-gray-300 cursor-not-allowed" title="暂无电话">
-                                <Phone className="w-4 h-4" />
-                              </span>
-                            )}
-                            <button className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600" title="发私信">
-                              <MessageSquare className="w-4 h-4" />
-                            </button>
-                            <button className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600" title="更多">
-                              <MoreHorizontal className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </motion.tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="p-4 border-t border-gray-100 flex items-center justify-between">
-              <div className="text-sm text-gray-500">
-                显示 {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, totalCount)} 条，共 {totalCount} 条
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => selectedTask && fetchMerchants(selectedTask.id, Math.max(1, page - 1))}
-                  disabled={page === 1}
-                  className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
-                >
-                  上一页
-                </button>
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNum
-                  if (totalPages <= 5) {
-                    pageNum = i + 1
-                  } else if (page <= 3) {
-                    pageNum = i + 1
-                  } else if (page >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i
-                  } else {
-                    pageNum = page - 2 + i
-                  }
-                  return (
-                    <button
-                      key={pageNum}
-                      onClick={() => selectedTask && fetchMerchants(selectedTask.id, pageNum)}
-                      className={`px-3 py-1.5 rounded-lg text-sm ${
-                        page === pageNum
-                          ? 'bg-emerald-500 text-white'
-                          : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
-                      }`}
-                    >
-                      {pageNum}
-                    </button>
-                  )
-                })}
-                <button
-                  onClick={() => selectedTask && fetchMerchants(selectedTask.id, Math.min(totalPages, page + 1))}
-                  disabled={page === totalPages}
-                  className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
-                >
-                  下一页
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Right Side: Collection Config + Task List */}
-        <div className="col-span-1 space-y-4">
-          {/* Collection Configuration Card */}
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-2xl p-4 border border-gray-100"
-          >
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
-                <MapPin className="w-4 h-4 text-white" />
-              </div>
-              <h3 className="font-semibold text-gray-900">创建采集任务</h3>
-            </div>
-
-            <div className="space-y-3">
-              {/* Keyword Input */}
-              <div className="relative">
-                <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${searchFocused ? 'text-emerald-500' : 'text-gray-400'}`} />
-                <input
-                  type="text"
-                  placeholder="输入关键词..."
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  onFocus={() => setSearchFocused(true)}
-                  onBlur={() => setSearchFocused(false)}
-                  className={`w-full pl-9 pr-3 py-2 rounded-lg border transition-all outline-none text-sm ${
-                    searchFocused
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/10'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                />
+      <div className="space-y-6">
+        {/* Main Content: Left Config + Task List | Right Merchant List */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Side: Collection Config + Task List */}
+          <div className="col-span-1 space-y-4">
+            {/* Collection Configuration Card */}
+            <motion.div
+                initial={{opacity: 0, y: -10}}
+                animate={{opacity: 1, y: 0}}
+                className="bg-white rounded-2xl p-4 border border-gray-100"
+            >
+              <div className="flex items-center gap-2 mb-4">
+                <div
+                    className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+                  <MapPin className="w-4 h-4 text-white"/>
+                </div>
+                <h3 className="font-semibold text-gray-900">创建采集任务</h3>
               </div>
 
-              {/* Type + City Multi-Select Row */}
-              <div className="flex gap-2">
-                <TypeMultiSelect selected={selectedTypes} onChange={setSelectedTypes} />
-                <CityMultiSelect selected={selectedCities} onChange={setSelectedCities} />
-                {/* <div className="relative flex-shrink-0 min-w-[140px]">
+              <div className="space-y-3">
+                {/* Keyword Input */}
+                <div className="relative">
+                  <Search
+                      className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${searchFocused ? 'text-emerald-500' : 'text-gray-400'}`}/>
                   <input
-                    type="number"
-                    placeholder="范围(<=5w)"
-                    value={radius}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      if (val === '') {
-                        setRadius('')
-                        return
-                      }
-                      const num = parseInt(val, 10)
-                      if (num > 50000) {
-                        setRadius('')
-                      } else {
-                        setRadius(val)
-                      }
-                    }}
-                    min={0}
-                    max={50000}
-                    className="h-[46px] px-3 pr-8 rounded-xl border border-gray-200 bg-white text-gray-700 text-sm w-full hover:border-gray-300 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
+                      type="text"
+                      placeholder="输入关键词..."
+                      value={keyword}
+                      onChange={(e) => setKeyword(e.target.value)}
+                      onFocus={() => setSearchFocused(true)}
+                      onBlur={() => setSearchFocused(false)}
+                      className={`w-full pl-9 pr-3 py-2 rounded-lg border transition-all outline-none text-sm ${
+                          searchFocused
+                              ? 'border-emerald-500 ring-2 ring-emerald-500/10'
+                              : 'border-gray-200 hover:border-gray-300'
+                      }`}
                   />
-                  <span className="absolute right-8 top-1/2 -translate-y-1/2 text-xs text-gray-400">米</span>
-                </div> */}
+                </div>
+
+                {/* Type + City Multi-Select Row */}
+                <div className="flex gap-2">
+                  <TypeMultiSelect selected={selectedTypes} onChange={setSelectedTypes}/>
+                  <CityMultiSelect selected={selectedCities} onChange={setSelectedCities}/>
+                </div>
+
+                {/* Create Task Button */}
+                <button
+                    onClick={handleCreateTask}
+                    disabled={creatingTask}
+                    className="w-full px-3 py-2.5 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+                >
+                  {creatingTask ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin"/>
+                        创建中...
+                      </>
+                  ) : (
+                      <>
+                        <Plus className="w-4 h-4"/>
+                        创建任务
+                      </>
+                  )}
+                </button>
               </div>
+            </motion.div>
 
-              {/* Create Task Button */}
-              <button
-                onClick={handleCreateTask}
-                disabled={creatingTask}
-                className="w-full px-3 py-2.5 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
-              >
-                {creatingTask ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    创建中...
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-4 h-4" />
-                    创建任务
-                  </>
-                )}
-              </button>
-            </div>
-          </motion.div>
-
-          {/* Collection Task List */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="bg-white rounded-2xl border border-gray-100 p-5"
-          >
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-                  <FileText className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900">采集任务</h3>
-                  <p className="text-xs text-gray-500">实时监控采集进度</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Task Cards */}
-            <div className="space-y-3">
-              {tasksLoading ? (
-                <div className="p-4 flex items-center justify-center">
-                  <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-                </div>
-              ) : tasks.length === 0 ? (
-                <div className="p-4 text-center text-sm text-gray-500">
-                  暂无采集任务
-                </div>
-              ) : (
-                tasks.map((task) => (
+            {/* Collection Task List */}
+            <motion.div
+                initial={{opacity: 0, y: 20}}
+                animate={{opacity: 1, y: 0}}
+                transition={{delay: 0.4}}
+                className="bg-white rounded-2xl border border-gray-100 p-5"
+            >
+              <div className="flex items-center justify-between mb-5">
+                <div className="flex items-center gap-3">
                   <div
-                    key={task.id}
-                    onClick={() => handleSelectTask(task)}
-                    className={`p-3 rounded-xl border transition-all cursor-pointer ${
-                      selectedTask?.id === task.id
-                        ? 'border-emerald-300 bg-emerald-50'
-                        : 'border-gray-100 hover:border-emerald-200 hover:shadow-sm'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Building2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                        <span className="text-sm font-medium text-gray-900 truncate">
+                      className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+                    <FileText className="w-5 h-5 text-white"/>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-gray-900">采集任务</h3>
+                    <p className="text-xs text-gray-500">实时监控采集进度</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Task Cards */}
+              <div className="space-y-3">
+                {tasksLoading ? (
+                    <div className="p-4 flex items-center justify-center">
+                      <Loader2 className="w-6 h-6 animate-spin text-gray-400"/>
+                    </div>
+                ) : tasks.length === 0 ? (
+                    <div className="p-4 text-center text-sm text-gray-500">
+                      暂无采集任务
+                    </div>
+                ) : (
+                    tasks.map((task) => (
+                        <div
+                            key={task.id}
+                            onClick={() => handleSelectTask(task)}
+                            className={`p-3 rounded-xl border transition-all cursor-pointer ${
+                                selectedTask?.id === task.id
+                                    ? 'border-emerald-300 bg-emerald-50'
+                                    : 'border-gray-100 hover:border-emerald-200 hover:shadow-sm'
+                            }`}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Building2 className="w-4 h-4 text-emerald-600 flex-shrink-0"/>
+                              <span className="text-sm font-medium text-gray-900 truncate">
                           {task.keywords || task.category || '未命名任务'}
                         </span>
-                        <span className={`px-2 py-0.5 rounded-full text-xs flex-shrink-0 ${
-                          task.status === 'RUNNING' ? 'bg-blue-100 text-blue-600' :
-                          task.status === 'PENDING' ? 'bg-amber-100 text-amber-600' :
-                          task.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-600' :
-                          task.status === 'FAILED' ? 'bg-red-100 text-red-600' :
-                          'bg-gray-100 text-gray-600'
-                        }`}>
+                              <span className={`px-2 py-0.5 rounded-full text-xs flex-shrink-0 ${
+                                  task.status === 'RUNNING' ? 'bg-blue-100 text-blue-600' :
+                                      task.status === 'PENDING' ? 'bg-amber-100 text-amber-600' :
+                                          task.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-600' :
+                                              task.status === 'FAILED' ? 'bg-red-100 text-red-600' :
+                                                  'bg-gray-100 text-gray-600'
+                              }`}>
                           {getTaskStatusLabel(task.status)}
                         </span>
-                      </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        {task.status === 'RUNNING' || task.status === 'PENDING' ? (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleStopTask(task.id) }}
-                            className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
-                            title="停止"
-                          >
-                            <Pause className="w-3.5 h-3.5" />
-                          </button>
-                        ) : null}
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleDeleteTask(task.id) }}
-                          className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
-                          title="删除"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between mt-2 text-xs text-gray-500">
-                      <span>采集: <span className="text-gray-700 font-medium">{task.collected_merchants}</span></span>
-                      {task.status === 'RUNNING' && (
-                        <div className="flex items-center gap-1">
-                          <div className="w-16 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-blue-500 rounded-full transition-all"
-                              style={{ width: `${task.progress}%` }}
-                            />
+                            </div>
+                            <div className="flex items-center gap-1 flex-shrink-0">
+                              {task.status === 'RUNNING' || task.status === 'PENDING' ? (
+                                  <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleStopTask(task.id)
+                                      }}
+                                      className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
+                                      title="停止"
+                                  >
+                                    <Pause className="w-3.5 h-3.5"/>
+                                  </button>
+                              ) : null}
+                              <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteTask(task.id)
+                                  }}
+                                  className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
+                                  title="删除"
+                              >
+                                <Trash2 className="w-3.5 h-3.5"/>
+                              </button>
+                            </div>
                           </div>
-                          <span className="text-blue-600">{task.progress}%</span>
+                          <div className="flex items-center justify-between mt-2 text-xs text-gray-500">
+                            <span>采集：<span
+                                className="text-gray-700 font-medium">{task.collected_merchants}</span></span>
+                            {task.status === 'RUNNING' && (
+                                <div className="flex items-center gap-1">
+                                  <div className="w-16 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                    <div
+                                        className="h-full bg-blue-500 rounded-full transition-all"
+                                        style={{width: `${task.progress}%`}}
+                                    />
+                                  </div>
+                                  <span className="text-blue-600">{task.progress}%</span>
+                                </div>
+                            )}
+                            {task.status === 'COMPLETED' && (
+                                <span className="text-emerald-600">完成</span>
+                            )}
+                          </div>
                         </div>
+                    ))
+                )}
+              </div>
+
+              {/* Task Pagination */}
+              {taskTotalPages >= 1 && (
+                  <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
+                    <div className="text-xs text-gray-500">
+                      共 <span className="font-medium text-gray-700">{taskTotal}</span> 条
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                          onClick={() => fetchTasks(Math.max(1, taskPage - 1))}
+                          disabled={taskPage === 1}
+                          className="p-1.5 rounded text-xs border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <ChevronRight className="w-3 h-3 rotate-180"/>
+                      </button>
+                      {Array.from({length: Math.min(5, taskTotalPages)}, (_, i) => {
+                        let pageNum
+                        if (taskTotalPages <= 5) {
+                          pageNum = i + 1
+                        } else if (taskPage <= 3) {
+                          pageNum = i + 1
+                        } else if (taskPage >= taskTotalPages - 2) {
+                          pageNum = taskTotalPages - 4 + i
+                        } else {
+                          pageNum = taskPage - 2 + i
+                        }
+                        return (
+                            <button
+                                key={pageNum}
+                                onClick={() => fetchTasks(pageNum)}
+                                className={`min-w-[28px] px-2 py-1 rounded text-xs ${
+                                    taskPage === pageNum
+                                        ? 'bg-emerald-500 text-white'
+                                        : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
+                                }`}
+                            >
+                              {pageNum}
+                            </button>
+                        )
+                      })}
+                      {taskTotalPages > 5 && taskPage < taskTotalPages - 2 && (
+                          <span className="px-1 text-xs text-gray-400">...</span>
                       )}
-                      {task.status === 'COMPLETED' && (
-                        <span className="text-emerald-600">完成</span>
+                      {taskTotalPages > 5 && taskPage < taskTotalPages - 1 && (
+                          <button
+                              onClick={() => fetchTasks(taskTotalPages)}
+                              className={`min-w-[28px] px-2 py-1 rounded text-xs ${
+                                  taskPage === taskTotalPages
+                                      ? 'bg-emerald-500 text-white'
+                                      : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
+                              }`}
+                          >
+                            {taskTotalPages}
+                          </button>
                       )}
+                      <button
+                          onClick={() => fetchTasks(Math.min(taskTotalPages, taskPage + 1))}
+                          disabled={taskPage === taskTotalPages}
+                          className="p-1.5 rounded text-xs border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <ChevronRight className="w-3 h-3"/>
+                      </button>
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      <span className="font-medium text-gray-700">{taskPageSize}</span>条/页
                     </div>
                   </div>
-                ))
               )}
+            </motion.div>
+          </div>
+
+          {/* Merchant List - Right Side (2/3) */}
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 overflow-hidden">
+            <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-4">
+              <div className="flex items-center gap-3">
+                <h3 className="font-semibold text-gray-900">商家列表</h3>
+                <span className="text-sm text-gray-500">共 {totalCount} 家</span>
+                {selectedTask && (
+                    <span className="text-xs text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">
+                  任务：{selectedTask.keywords || selectedTask.category}
+                </span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <button
+                    onClick={() => selectedTask && gaodeCollection.exportMerchants(token!, {task_id: selectedTask.id})}
+                    disabled={!selectedTask}
+                    className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4"/>
+                  导出
+                </button>
+                <button
+                    disabled={selectedMerchants.length === 0}
+                    className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-sm font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
+                >
+                  <Send className="w-4 h-4"/>
+                  批量触达 ({selectedMerchants.length})
+                </button>
+              </div>
             </div>
 
-            {/* Task Pagination - 参考样式 */}
-            {taskTotalPages >= 1 && (
-              <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
-                <div className="text-xs text-gray-500">
-                  共 <span className="font-medium text-gray-700">{taskTotal}</span> 条
+            {!selectedTask ? (
+                <div className="p-12 flex flex-col items-center justify-center">
+                  <MapPin className="w-12 h-12 text-gray-300 mb-3"/>
+                  <p className="text-gray-500">请先在右侧创建采集任务或选择已有任务</p>
                 </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => fetchTasks(Math.max(1, taskPage - 1))}
-                    disabled={taskPage === 1}
-                    className="p-1.5 rounded text-xs border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <ChevronRight className="w-3 h-3 rotate-180" />
-                  </button>
-                  {Array.from({ length: Math.min(5, taskTotalPages) }, (_, i) => {
-                    let pageNum
-                    if (taskTotalPages <= 5) {
-                      pageNum = i + 1
-                    } else if (taskPage <= 3) {
-                      pageNum = i + 1
-                    } else if (taskPage >= taskTotalPages - 2) {
-                      pageNum = taskTotalPages - 4 + i
-                    } else {
-                      pageNum = taskPage - 2 + i
-                    }
-                    return (
-                      <button
-                        key={pageNum}
-                        onClick={() => fetchTasks(pageNum)}
-                        className={`min-w-[28px] px-2 py-1 rounded text-xs ${
-                          taskPage === pageNum
-                            ? 'bg-emerald-500 text-white'
-                            : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    )
-                  })}
-                  {taskTotalPages > 5 && taskPage < taskTotalPages - 2 && (
-                    <span className="px-1 text-xs text-gray-400">...</span>
-                  )}
-                  {taskTotalPages > 5 && taskPage < taskTotalPages - 1 && (
-                    <button
-                      onClick={() => fetchTasks(taskTotalPages)}
-                      className={`min-w-[28px] px-2 py-1 rounded text-xs ${
-                        taskPage === taskTotalPages
-                          ? 'bg-emerald-500 text-white'
-                          : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
-                      }`}
-                    >
-                      {taskTotalPages}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => fetchTasks(Math.min(taskTotalPages, taskPage + 1))}
-                    disabled={taskPage === taskTotalPages}
-                    className="p-1.5 rounded text-xs border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <ChevronRight className="w-3 h-3" />
-                  </button>
+            ) : loading ? (
+                <div className="p-12 flex flex-col items-center justify-center">
+                  <Loader2 className="w-8 h-8 animate-spin text-emerald-500 mb-3"/>
+                  <p className="text-gray-500">正在加载商家数据...</p>
                 </div>
-                <div className="text-xs text-gray-500">
-                  <span className="font-medium text-gray-700">{taskPageSize}</span>条/页
+            ) : merchants.length === 0 ? (
+                <div className="p-12 flex flex-col items-center justify-center">
+                  <MapPin className="w-12 h-12 text-gray-300 mb-3"/>
+                  <p className="text-gray-500">该任务暂无采集结果，请等待采集完成</p>
                 </div>
-              </div>
+            ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-4 py-3 text-left">
+                        <input
+                            type="checkbox"
+                            checked={selectedMerchants.length === merchants.length}
+                            onChange={() => {
+                              if (selectedMerchants.length === merchants.length) {
+                                setSelectedMerchants([])
+                              } else {
+                                setSelectedMerchants(merchants.map(m => m.id))
+                              }
+                            }}
+                            className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                        />
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">商家信息</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">地址</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">联系方式</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                    {merchants.map((merchant, index) => {
+                      const category = getCategoryFromType(merchant.type)
+                      return (
+                          <motion.tr
+                              key={merchant.id}
+                              initial={{opacity: 0, x: -10}}
+                              animate={{opacity: 1, x: 0}}
+                              transition={{delay: index * 0.03}}
+                              className="hover:bg-gray-50 transition-colors"
+                          >
+                            <td className="px-4 py-3">
+                              <input
+                                  type="checkbox"
+                                  checked={selectedMerchants.includes(merchant.id)}
+                                  onChange={() => toggleMerchant(merchant.id)}
+                                  className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                              />
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2">
+                                <CategoryIcon category={category}/>
+                                <div className="min-w-0">
+                                  <div className="font-medium text-gray-900 text-sm truncate max-w-[150px]"
+                                       title={merchant.name || ''}>
+                                    {merchant.name || '-'}
+                                  </div>
+                                  <div className="flex items-center gap-1 mt-0.5">
+                                    <span
+                                        className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-600">{category}</span>
+                                    {merchant.cityname && (
+                                        <span className="text-xs text-gray-400 flex items-center gap-1">
+                                    <MapPin className="w-3 h-3"/>
+                                          {merchant.cityname}
+                                  </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="text-sm text-gray-600 max-w-[200px] truncate"
+                                   title={merchant.address || ''}>
+                                {merchant.address || `${merchant.pname || ''}${merchant.cityname || ''}${merchant.adname || ''}`}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className="text-sm text-gray-700">{merchant.phone || '-'}</span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-1">
+                                {merchant.phone ? (
+                                    <a
+                                        href={`tel:${merchant.phone}`}
+                                        className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
+                                        title="拨打电话"
+                                    >
+                                      <Phone className="w-4 h-4"/>
+                                    </a>
+                                ) : (
+                                    <span className="p-1.5 text-gray-300 cursor-not-allowed" title="暂无电话">
+                                <Phone className="w-4 h-4"/>
+                              </span>
+                                )}
+                                <button
+                                    className="p-1.5 rounded-lg hover:bg-emerald-50 transition-colors text-gray-400 hover:text-emerald-600"
+                                    title="发私信">
+                                  <MessageSquare className="w-4 h-4"/>
+                                </button>
+                                <button
+                                    className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"
+                                    title="更多">
+                                  <MoreHorizontal className="w-4 h-4"/>
+                                </button>
+                              </div>
+                            </td>
+                          </motion.tr>
+                      )
+                    })}
+                    </tbody>
+                  </table>
+                </div>
             )}
-          </motion.div>
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+                <div className="p-4 border-t border-gray-100 flex items-center justify-between">
+                  <div className="text-sm text-gray-500">
+                    显示 {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, totalCount)} 条，共 {totalCount} 条
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                        onClick={() => selectedTask && fetchMerchants(selectedTask.id, Math.max(1, page - 1))}
+                        disabled={page === 1}
+                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      上一页
+                    </button>
+                    {Array.from({length: Math.min(5, totalPages)}, (_, i) => {
+                      let pageNum
+                      if (totalPages <= 5) {
+                        pageNum = i + 1
+                      } else if (page <= 3) {
+                        pageNum = i + 1
+                      } else if (page >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i
+                      } else {
+                        pageNum = page - 2 + i
+                      }
+                      return (
+                          <button
+                              key={pageNum}
+                              onClick={() => selectedTask && fetchMerchants(selectedTask.id, pageNum)}
+                              className={`px-3 py-1.5 rounded-lg text-sm ${
+                                  page === pageNum
+                                      ? 'bg-emerald-500 text-white'
+                                      : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
+                              }`}
+                          >
+                            {pageNum}
+                          </button>
+                      )
+                    })}
+                    <button
+                        onClick={() => selectedTask && fetchMerchants(selectedTask.id, Math.min(totalPages, page + 1))}
+                        disabled={page === totalPages}
+                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      下一页
+                    </button>
+                  </div>
+                </div>
+            )}
+          </div>
         </div>
       </div>
-    </div>
   )
 }
 
@@ -1511,326 +1790,419 @@ function getCategoryFromType(type: string): string {
 // ============= Tab 3: 数据总览 =============
 function B2BDataOverview() {
   const [timeRange, setTimeRange] = useState('7d')
+  const [loading, setLoading] = useState(false)
+  const [overviewData, setOverviewData] = useState<B2BOverviewResponse | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const token = tokenStorage.get()
+
+  const fetchOverviewData = async (range: string) => {
+    if (!token) {
+      setError('未登录或token已过期')
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await b2bOverview.getOverview(token, range)
+      setOverviewData(data)
+    } catch (err) {
+      console.error('获取B2B数据总览失败:', err)
+      setError('数据加载失败，请刷新重试')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchOverviewData(timeRange)
+  }, [timeRange])
+
+  const getIconComponent = (iconName: string) => {
+    const iconMap: Record<string, React.ElementType> = {
+      'Users': Users,
+      'Building2': Building2,
+      'CheckCircle2': CheckCircle2,
+      'Clock': Clock,
+    }
+    return iconMap[iconName] || Users
+  }
+
+  const totalRegionCount = overviewData?.region.reduce((sum, item) => sum + item.count, 0) || 0
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-gray-500">
+        <AlertCircle className="w-12 h-12 mb-4 text-red-400" />
+        <p className="mb-4">{error}</p>
+        <button
+          onClick={() => fetchOverviewData(timeRange)}
+          className="px-4 py-2 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition-colors"
+        >
+          重新加载
+        </button>
+      </div>
+    )
+  }
+
+  if (!overviewData) {
+    return (
+      <div className="flex items-center justify-center py-20 text-gray-500">
+        <p>暂无数据</p>
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Top Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {b2bStats.overview.map((stat, index) => (
-          <StatCard key={stat.label} {...stat} delay={index * 0.1} />
-        ))}
-      </div>
+      <div className="space-y-6">
+        {/* Top Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {overviewData?.stats.map((stat, index) => {
+            const Icon = getIconComponent(stat.icon)
+            return (
+              <StatCard
+                key={stat.label}
+                label={stat.label}
+                value={stat.value}
+                icon={Icon}
+                color={stat.color}
+                trend={stat.trend}
+                delay={index * 0.1}
+              />
+            )
+          })}
+        </div>
 
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Trend Chart */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="bg-white rounded-2xl p-6 border border-gray-100"
-        >
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-emerald-500 to-emerald-600">
-                <TrendingUp className="w-5 h-5 text-white" />
+        {/* Charts Row */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Trend Chart */}
+          <motion.div
+              initial={{opacity: 0, y: 20}}
+              animate={{opacity: 1, y: 0}}
+              transition={{delay: 0.4}}
+              className="bg-white rounded-2xl p-6 border border-gray-100"
+          >
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-3">
+                <div
+                    className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-emerald-500 to-emerald-600">
+                  <TrendingUp className="w-5 h-5 text-white"/>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">获客趋势</h3>
+                  <p className="text-xs text-gray-500">近{timeRange.replace('d', '')}天数据统计</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-semibold text-gray-900">获客趋势</h3>
-                <p className="text-xs text-gray-500">近7天数据统计</p>
-              </div>
-            </div>
-            <div className="flex bg-gray-100 rounded-xl p-1">
-              {['7d', '30d', '90d'].map((range) => (
-                <button
-                  key={range}
-                  onClick={() => setTimeRange(range)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                    timeRange === range
-                      ? 'bg-white shadow-sm text-gray-900'
-                      : 'text-gray-600 hover:text-gray-900'
-                  }`}
-                >
-                  {range === '7d' ? '近7天' : range === '30d' ? '近30天' : '近90天'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trendData}>
-                <defs>
-                  <linearGradient id="color企业" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="color商家" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.2} />
-                    <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#9CA3AF' }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#9CA3AF' }} />
-                <Tooltip
-                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }}
-                />
-                <Area type="monotone" dataKey="企业数" stroke="#10B981" strokeWidth={2} fill="url(#color企业)" />
-                <Area type="monotone" dataKey="商家数" stroke="#3B82F6" strokeWidth={2} fill="url(#color商家)" strokeDasharray="5 5" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="flex items-center justify-center gap-6 mt-4">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-emerald-500" />
-              <span className="text-sm text-gray-600">企业数</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-blue-500" />
-              <span className="text-sm text-gray-600">商家数</span>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Industry Distribution */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          className="bg-white rounded-2xl p-6 border border-gray-100"
-        >
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-purple-500 to-purple-600">
-                <Building2 className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-gray-900">行业分布</h3>
-                <p className="text-xs text-gray-500">B端客户行业占比</p>
+              <div className="flex bg-gray-100 rounded-xl p-1">
+                {['7d', '30d', '90d'].map((range) => (
+                    <button
+                        key={range}
+                        onClick={() => setTimeRange(range)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                            timeRange === range
+                                ? 'bg-white shadow-sm text-gray-900'
+                                : 'text-gray-600 hover:text-gray-900'
+                        }`}
+                    >
+                      {range === '7d' ? '近7天' : range === '30d' ? '近30天' : '近90天'}
+                    </button>
+                ))}
               </div>
             </div>
-            <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600">
-              <RefreshCw className="w-5 h-5" />
-            </button>
-          </div>
 
-          <div className="flex items-center gap-8">
-            <div className="w-40 h-40">
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={industryDistribution}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={75}
-                    paddingAngle={4}
-                    dataKey="value"
-                  >
-                    {industryDistribution.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                </PieChart>
+                <AreaChart data={overviewData?.trend || []}>
+                  <defs>
+                    <linearGradient id="color企业" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#10B981" stopOpacity={0}/>
+                    </linearGradient>
+                    <linearGradient id="color商家" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.2}/>
+                      <stop offset="95%" stopColor="#3B82F6" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0"/>
+                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#9CA3AF'}}/>
+                  <YAxis axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#9CA3AF'}}/>
+                  <Tooltip
+                      contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)'}}
+                  />
+                  <Area type="monotone" dataKey="enterprise_count" stroke="#10B981" strokeWidth={2} fill="url(#color企业)" name="企业数"/>
+                  <Area type="monotone" dataKey="merchant_count" stroke="#3B82F6" strokeWidth={2} fill="url(#color商家)"
+                        strokeDasharray="5 5" name="商家数"/>
+                </AreaChart>
               </ResponsiveContainer>
             </div>
-            <div className="flex-1 space-y-3">
-              {industryDistribution.map((item) => (
-                <div key={item.name} className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span className="text-sm text-gray-600">{item.name}</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-24 h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${item.value}%`, backgroundColor: item.color }}
-                      />
-                    </div>
-                    <span className="text-sm font-medium text-gray-900 w-10 text-right">{item.value}%</span>
-                  </div>
-                </div>
-              ))}
+
+            <div className="flex items-center justify-center gap-6 mt-4">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-emerald-500"/>
+                <span className="text-sm text-gray-600">企业数</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-blue-500"/>
+                <span className="text-sm text-gray-600">商家数</span>
+              </div>
             </div>
+          </motion.div>
+
+          {/* Industry Distribution */}
+          <motion.div
+              initial={{opacity: 0, y: 20}}
+              animate={{opacity: 1, y: 0}}
+              transition={{delay: 0.5}}
+              className="bg-white rounded-2xl p-6 border border-gray-100"
+          >
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-3">
+                <div
+                    className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-purple-500 to-purple-600">
+                  <Building2 className="w-5 h-5 text-white"/>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">行业分布</h3>
+                  <p className="text-xs text-gray-500">B端客户行业占比</p>
+                </div>
+              </div>
+              <button
+                  onClick={() => fetchOverviewData(timeRange)}
+                  className="p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"
+              >
+                <RefreshCw className="w-5 h-5"/>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-8">
+              <div className="w-40 h-40">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                        data={overviewData?.industry || []}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={75}
+                        paddingAngle={4}
+                        dataKey="value"
+                        nameKey="name"
+                    >
+                      {(overviewData?.industry || []).map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color}/>
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex-1 space-y-3">
+                {(overviewData?.industry || []).map((item) => (
+                    <div key={item.name} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full" style={{backgroundColor: item.color}}/>
+                        <span className="text-sm text-gray-600">{item.name}</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="w-24 h-2 bg-gray-100 rounded-full overflow-hidden">
+                          <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{width: `${item.percentage}%`, backgroundColor: item.color}}
+                          />
+                        </div>
+                        <span className="text-sm font-medium text-gray-900 w-10 text-right">{item.percentage}%</span>
+                      </div>
+                    </div>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Region Distribution */}
+        <motion.div
+            initial={{opacity: 0, y: 20}}
+            animate={{opacity: 1, y: 0}}
+            transition={{delay: 0.6}}
+            className="bg-white rounded-2xl p-6 border border-gray-100"
+        >
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600">
+                <Map className="w-5 h-5 text-white"/>
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900">地区分布</h3>
+                <p className="text-xs text-gray-500">B端客户地区分布统计</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+            <span className="flex items-center gap-1 text-emerald-600 font-medium">
+              <TrendingUp className="w-4 h-4"/>
+              总计 {totalRegionCount.toLocaleString()} 家
+            </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            {(overviewData?.region || []).map((item, index) => (
+                <motion.div
+                    key={item.region}
+                    initial={{opacity: 0, y: 20}}
+                    animate={{opacity: 1, y: 0}}
+                    transition={{delay: 0.6 + index * 0.1}}
+                    className="p-4 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all text-center"
+                >
+                  <div
+                      className="w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center text-white font-bold text-lg"
+                      style={{backgroundColor: item.color}}
+                  >
+                    {item.count.toLocaleString()}
+                  </div>
+                  <div className="text-sm font-medium text-gray-900 mb-1">{item.region}</div>
+                  <div className="text-xs text-gray-500">{item.percentage}%</div>
+                  <div className="mt-2 h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{width: `${item.percentage}%`, backgroundColor: item.color}}
+                    />
+                  </div>
+                </motion.div>
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Intent Analysis */}
+        <motion.div
+            initial={{opacity: 0, y: 20}}
+            animate={{opacity: 1, y: 0}}
+            transition={{delay: 0.7}}
+            className="bg-white rounded-2xl p-6 border border-gray-100"
+        >
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-amber-500 to-orange-600">
+                <Target className="w-5 h-5 text-white"/>
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900">意向分析</h3>
+                <p className="text-xs text-gray-500">B端客户意向等级分类统计</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {(overviewData?.intention || []).map((item, index) => (
+                <motion.div
+                    key={item.level}
+                    initial={{opacity: 0, y: 20}}
+                    animate={{opacity: 1, y: 0}}
+                    transition={{delay: 0.7 + index * 0.1}}
+                    className="p-4 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all text-center"
+                >
+                  <div
+                      className="w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center text-white font-bold text-lg"
+                      style={{backgroundColor: item.color}}
+                  >
+                    {item.count.toLocaleString()}
+                  </div>
+                  <div className="text-sm font-medium text-gray-900 mb-1">{item.level}</div>
+                  <div className="text-xs text-gray-500">{item.percentage}%</div>
+                  <div className="mt-2 h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{width: `${item.percentage}%`, backgroundColor: item.color}}
+                    />
+                  </div>
+                </motion.div>
+            ))}
           </div>
         </motion.div>
       </div>
-
-      {/* Region Distribution */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.6 }}
-        className="bg-white rounded-2xl p-6 border border-gray-100"
-      >
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600">
-              <Map className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-gray-900">地区分布</h3>
-              <p className="text-xs text-gray-500">B端客户地区分布统计</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="flex items-center gap-1 text-emerald-600 font-medium">
-              <TrendingUp className="w-4 h-4" />
-              总计 6,907 家
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-          {regionDistribution.map((item, index) => (
-            <motion.div
-              key={item.region}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6 + index * 0.1 }}
-              className="p-4 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all text-center"
-            >
-              <div
-                className="w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center text-white font-bold text-lg"
-                style={{ backgroundColor: item.color }}
-              >
-                {item.count.toLocaleString()}
-              </div>
-              <div className="text-sm font-medium text-gray-900 mb-1">{item.region}</div>
-              <div className="text-xs text-gray-500">{((item.count / 6907) * 100).toFixed(1)}%</div>
-              <div className="mt-2 h-2 bg-gray-100 rounded-full overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{ width: `${(item.count / 6907) * 100}%`, backgroundColor: item.color }}
-                />
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </motion.div>
-
-      {/* Intent Analysis */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.7 }}
-        className="bg-white rounded-2xl p-6 border border-gray-100"
-      >
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-amber-500 to-orange-600">
-              <Target className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-gray-900">意向分析</h3>
-              <p className="text-xs text-gray-500">B端客户意向等级分类统计</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { level: '高意向', count: 1786, color: '#10B981', percentage: 25.8 },
-            { level: '中意向', count: 2892, color: '#3B82F6', percentage: 41.9 },
-            { level: '低意向', count: 1478, color: '#F59E0B', percentage: 21.4 },
-            { level: '无意向', count: 751, color: '#6B7280', percentage: 10.9 },
-          ].map((item, index) => (
-            <motion.div
-              key={item.level}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7 + index * 0.1 }}
-              className="p-4 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all text-center"
-            >
-              <div
-                className="w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center text-white font-bold text-lg"
-                style={{ backgroundColor: item.color }}
-              >
-                {item.count.toLocaleString()}
-              </div>
-              <div className="text-sm font-medium text-gray-900 mb-1">{item.level}</div>
-              <div className="text-xs text-gray-500">{item.percentage}%</div>
-              <div className="mt-2 h-2 bg-gray-100 rounded-full overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{ width: `${item.percentage}%`, backgroundColor: item.color }}
-                />
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </motion.div>
-    </div>
   )
 }
 
 // ============= Main Component =============
+// [TODO] 企业获客页面暂时注释，不开放，但后期要开发，禁止删除
+// const b2bTabs = [
+//   {id: 'enterprise' as B2BTab, label: '企业获客', icon: Building2, description: '从天眼查批量获取精准企业信息'},
+//   {id: 'map' as B2BTab, label: '地图获客', icon: MapPin, description: '从地图应用批量获取实体商家信息'},
+//   {id: 'overview' as B2BTab, label: '数据总览', icon: BarChart3, description: '查看B2B获客数据统计与分析'},
+// ]
 const b2bTabs = [
-  { id: 'enterprise' as B2BTab, label: '企业获客', icon: Building2, description: '从天眼查批量获取精准企业信息' },
-  { id: 'map' as B2BTab, label: '地图获客', icon: MapPin, description: '从地图应用批量获取实体商家信息' },
-  { id: 'overview' as B2BTab, label: '数据总览', icon: BarChart3, description: '查看B2B获客数据统计与分析' },
+  // {id: 'enterprise' as B2BTab, label: '企业获客', icon: Building2, description: '从天眼查批量获取精准企业信息'},
+  {id: 'map' as B2BTab, label: '地图获客', icon: MapPin, description: '从地图应用批量获取实体商家信息'},
+  {id: 'overview' as B2BTab, label: '数据总览', icon: BarChart3, description: '查看B2B获客数据统计与分析'},
 ]
 
 export default function B2BLeads() {
   const [activeTab, setActiveTab] = useState<B2BTab>('enterprise')
 
   return (
-    <div className="space-y-6">
+      <div className="space-y-6">
 
-      {/* Horizontal Navigation Tabs */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-1.5 inline-flex">
-        {b2bTabs.map((tab) => {
-          const Icon = tab.icon
-          const isActive = activeTab === tab.id
+        {/* Horizontal Navigation Tabs */}
+        <div className="bg-white rounded-2xl border border-gray-100 p-1.5 inline-flex">
+          {b2bTabs.map((tab) => {
+            const Icon = tab.icon
+            const isActive = activeTab === tab.id
 
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`
+            return (
+                <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`
                 relative flex items-center gap-3 px-6 py-3 rounded-xl font-medium text-sm transition-all duration-300
                 ${isActive
-                  ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/25'
-                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                }
+                        ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/25'
+                        : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                    }
               `}
-            >
-              <Icon className="w-5 h-5" />
-              <span>{tab.label}</span>
-              {isActive && (
-                <motion.div
-                  layoutId="activeB2BTab"
-                  className="absolute inset-0 bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-xl -z-10"
-                  transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                />
-              )}
-            </button>
-          )
-        })}
-      </div>
+                >
+                  <Icon className="w-5 h-5"/>
+                  <span>{tab.label}</span>
+                  {isActive && (
+                      <motion.div
+                          layoutId="activeB2BTab"
+                          className="absolute inset-0 bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-xl -z-10"
+                          transition={{type: 'spring', stiffness: 300, damping: 30}}
+                      />
+                  )}
+                </button>
+            )
+          })}
+        </div>
 
-      {/* Tab Description */}
-      <div className="text-sm text-gray-500">
-        {b2bTabs.find(tab => tab.id === activeTab)?.description}
-      </div>
+        {/* Tab Description */}
+        <div className="text-sm text-gray-500">
+          {b2bTabs.find(tab => tab.id === activeTab)?.description}
+        </div>
 
-      {/* Tab Content */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -20 }}
-          transition={{ duration: 0.3 }}
-        >
-          {activeTab === 'enterprise' && <EnterpriseAcquisition />}
-          {activeTab === 'map' && <MapAcquisition />}
-          {activeTab === 'overview' && <B2BDataOverview />}
-        </motion.div>
-      </AnimatePresence>
-    </div>
+        {/* Tab Content */}
+        <AnimatePresence mode="wait">
+          <motion.div
+              key={activeTab}
+              initial={{opacity: 0, y: 20}}
+              animate={{opacity: 1, y: 0}}
+              exit={{opacity: 0, y: -20}}
+              transition={{duration: 0.3}}
+          >
+// [TODO] 企业获客页面暂时注释，不开放，但后期要开发，禁止删除
+// {activeTab === 'enterprise' && <EnterpriseAcquisition/>}
+{activeTab === 'map' && <MapAcquisition/>}
+{activeTab === 'overview' && <B2BDataOverview/>}
+          </motion.div>
+        </AnimatePresence>
+      </div>
   )
 }

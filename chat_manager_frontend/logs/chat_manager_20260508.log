@@ -1,0 +1,34 @@
+2026-05-08 15:49:44,114 - ChatManager - INFO - ============================================================
+2026-05-08 15:49:44,115 - ChatManager - INFO - 启动抖音私信聊天管理系统
+2026-05-08 15:49:44,116 - ChatManager - INFO - ============================================================
+2026-05-08 15:49:44,324 - douyin_auto.simple_message_db - INFO - 数据库连接成功
+2026-05-08 15:49:44,324 - ChatManager - INFO - 数据库连接成功
+2026-05-08 15:49:44,337 - pika.adapters.utils.connection_workflow - INFO - Pika version 1.3.2 connecting to ('8.136.195.32', 5672)
+2026-05-08 15:49:44,402 - pika.adapters.utils.io_services_utils - INFO - Socket connected: <socket.socket fd=1020, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('100.100.22.104', 55954), raddr=('8.136.195.32', 5672)>
+2026-05-08 15:49:44,403 - pika.adapters.utils.connection_workflow - INFO - Streaming transport linked up: (<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x000001872015AF80>, _StreamingProtocolShim: <SelectConnection PROTOCOL transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x000001872015AF80> params=<ConnectionParameters host=8.136.195.32 port=5672 virtual_host=/ ssl=False>>).
+2026-05-08 15:49:44,458 - pika.adapters.utils.connection_workflow - INFO - AMQPConnector - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x000001872015AF80> params=<ConnectionParameters host=8.136.195.32 port=5672 virtual_host=/ ssl=False>>
+2026-05-08 15:49:44,458 - pika.adapters.utils.connection_workflow - INFO - AMQPConnectionWorkflow - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x000001872015AF80> params=<ConnectionParameters host=8.136.195.32 port=5672 virtual_host=/ ssl=False>>
+2026-05-08 15:49:44,459 - pika.adapters.blocking_connection - INFO - Connection workflow succeeded: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x000001872015AF80> params=<ConnectionParameters host=8.136.195.32 port=5672 virtual_host=/ ssl=False>>
+2026-05-08 15:49:44,459 - pika.adapters.blocking_connection - INFO - Created channel=1
+2026-05-08 15:49:44,489 - pika.adapters.blocking_connection - INFO - Created channel=2
+2026-05-08 15:49:44,519 - douyin_auto.mq_utils - INFO - RabbitMQ 连接成功：8.136.195.32:5672
+2026-05-08 15:49:44,683 - douyin_auto.mq_utils - INFO - RabbitMQ 队列初始化完成
+2026-05-08 15:49:44,683 - ChatManager - INFO - RabbitMQ 初始化成功
+2026-05-08 15:49:44,829 - ChatManager - INFO - 加载会话列表成功：2 个
+2026-05-08 15:49:49,676 - douyin_auto.simple_message_db - INFO - 数据库连接已关闭
+2026-05-08 15:49:49,676 - pika.adapters.blocking_connection - INFO - Closing connection (200): Normal shutdown
+2026-05-08 15:49:49,677 - pika.channel - INFO - Closing channel (200): 'Normal shutdown' on <Channel number=1 OPEN conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x000001872015AF80> params=<ConnectionParameters host=8.136.195.32 port=5672 virtual_host=/ ssl=False>>>
+2026-05-08 15:49:49,701 - pika.channel - INFO - Received <Channel.CloseOk> on <Channel number=1 CLOSING conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x000001872015AF80> params=<ConnectionParameters host=8.136.195.32 port=5672 virtual_host=/ ssl=False>>>
+2026-05-08 15:49:49,702 - pika.channel - INFO - Closing channel (200): 'Normal shutdown' on <Channel number=2 OPEN conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x000001872015AF80> params=<ConnectionParameters host=8.136.195.32 port=5672 virtual_host=/ ssl=False>>>
+2026-05-08 15:49:49,722 - pika.channel - INFO - Received <Channel.CloseOk> on <Channel number=2 CLOSING conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x000001872015AF80> params=<ConnectionParameters host=8.136.195.32 port=5672 virtual_host=/ ssl=False>>>
+2026-05-08 15:49:49,722 - pika.connection - INFO - Closing connection (200): 'Normal shutdown'
+2026-05-08 15:49:49,734 - pika.adapters.utils.io_services_utils - INFO - Aborting transport connection: state=1; <socket.socket fd=1020, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('100.100.22.104', 55954), raddr=('8.136.195.32', 5672)>
+2026-05-08 15:49:49,735 - pika.adapters.utils.io_services_utils - INFO - _AsyncTransportBase._initate_abort(): Initiating abrupt asynchronous transport shutdown: state=1; error=None; <socket.socket fd=1020, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('100.100.22.104', 55954), raddr=('8.136.195.32', 5672)>
+2026-05-08 15:49:49,735 - pika.adapters.utils.io_services_utils - INFO - Deactivating transport: state=1; <socket.socket fd=1020, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('100.100.22.104', 55954), raddr=('8.136.195.32', 5672)>
+2026-05-08 15:49:49,736 - pika.connection - INFO - AMQP stack terminated, failed to connect, or aborted: opened=True, error-arg=None; pending-error=ConnectionClosedByClient: (200) 'Normal shutdown'
+2026-05-08 15:49:49,736 - pika.connection - INFO - Stack terminated due to ConnectionClosedByClient: (200) 'Normal shutdown'
+2026-05-08 15:49:49,736 - pika.adapters.utils.io_services_utils - INFO - Closing transport socket and unlinking: state=3; <socket.socket fd=1020, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('100.100.22.104', 55954), raddr=('8.136.195.32', 5672)>
+2026-05-08 15:49:49,737 - pika.adapters.blocking_connection - INFO - User-initiated close: result=BlockingConnection__OnClosedArgs(connection=<SelectConnection CLOSED transport=None params=<ConnectionParameters host=8.136.195.32 port=5672 virtual_host=/ ssl=False>>, error=ConnectionClosedByClient: (200) 'Normal shutdown')
+2026-05-08 15:49:49,738 - douyin_auto.mq_utils - INFO - RabbitMQ 连接已关闭
+2026-05-08 15:49:49,738 - ChatManager - INFO - 资源已清理
+2026-05-08 15:49:49,761 - ChatManager - INFO - 程序退出

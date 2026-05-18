@@ -18,7 +18,7 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, FunnelChart, Funnel,
   LabelList
 } from 'recharts'
-import { xhsCollection, collectionResults, collection, tokenStorage, CollectionTask, XHSCollectedUser, CollectionResultItem } from '@/lib/api'
+import { xhsCollection, collectionResults, collection, tokenStorage, CollectionTask, XHSCollectedUser, CollectionResultItem, acquisitionOverview, AcquisitionTrendItem, AcquisitionSourceItem, AcquisitionFunnelItem, IntentionLevelItem } from '@/lib/api'
 
 // ============= Types =============
 type AcquisitionTab = 'short-video' | 'live' | 'overview'
@@ -35,45 +35,7 @@ interface LiveRoom {
   description?: string
 }
 
-// ============= Mock Data =============
-const trendData = [
-  { date: '周一', 获客数: 120, 曝光数: 4500, 咨询数: 89, 转化数: 12 },
-  { date: '周二', 获客数: 148, 曝光数: 5200, 咨询数: 102, 转化数: 15 },
-  { date: '周三', 获客数: 135, 曝光数: 4800, 咨询数: 95, 转化数: 11 },
-  { date: '周四', 获客数: 178, 曝光数: 6100, 咨询数: 128, 转化数: 18 },
-  { date: '周五', 获客数: 189, 曝光数: 6800, 咨询数: 142, 转化数: 21 },
-  { date: '周六', 获客数: 210, 曝光数: 7500, 咨询数: 156, 转化数: 24 },
-  { date: '周日', 获客数: 195, 曝光数: 7200, 咨询数: 148, 转化数: 22 },
-]
 
-const sourceDistribution = [
-  { name: '短视频评论', value: 42, color: '#10B981' },
-  { name: '直播间弹幕', value: 28, color: '#3B82F6' },
-  { name: '关注同行动态', value: 18, color: '#8B5CF6' },
-  { name: '关键词搜索', value: 12, color: '#F59E0B' },
-]
-
-const funnelData = [
-  { stage: '曝光', count: 42500, rate: 100, color: '#10B981' },
-  { stage: '点击', count: 8920, rate: 21, color: '#34D399' },
-  { stage: '咨询', count: 1248, rate: 2.9, color: '#6EE7B7' },
-  { stage: '意向', count: 486, rate: 1.1, color: '#FBBF24' },
-  { stage: '成交', count: 128, rate: 0.3, color: '#8B5CF6' },
-]
-
-const intentionLevelData = [
-  { level: '高意向', count: 486, color: '#10B981', percentage: 24.3 },
-  { level: '中意向', count: 892, color: '#3B82F6', percentage: 44.6 },
-  { level: '低意向', count: 478, color: '#F59E0B', percentage: 23.9 },
-  { level: '无意向', count: 144, color: '#6B7280', percentage: 7.2 },
-]
-
-const liveListData: LiveRoom[] = [
-  { id: 1, streamer: '美妆达人小雅', platform: '抖音', audience: 12580, comments: 896, intentionUsers: 42, status: '进行中', description: '专注美妆护肤种草，分享平价好物与护肤心得，粉丝粘性高，互动活跃' },
-  { id: 2, streamer: '数码测评狮', platform: '抖音', audience: 8920, comments: 562, intentionUsers: 28, status: '进行中', description: '数码产品深度测评，覆盖手机、电脑、耳机等品类，观众购买意向强' },
-  { id: 3, streamer: '时尚搭配师', platform: '快手', audience: 15800, comments: 1240, intentionUsers: 65, status: '已结束', description: '每日穿搭分享，涵盖职场、约会、休闲等多场景，粉丝以年轻女性为主' },
-  { id: 4, streamer: '美食探店王', platform: '小红书', audience: 6500, comments: 420, intentionUsers: 35, status: '进行中', description: '城市美食探店推荐，覆盖高性价比餐厅与网红打卡地，带有明显地域标签' },
-]
 
 // ============= Sub Components =============
 
@@ -1030,6 +992,12 @@ function ShortVideoAcquisition() {
                 导出
               </button>
               <button
+                onClick={() => {
+                  if (selectedCustomers.length > 0 && selectedTaskId) {
+                    const selectedUserIds = selectedCustomers.map(idx => collectedUsers[idx]?.userid || idx.toString()).join(',')
+                    router.push(`/dashboard?module=batch_reach&taskId=${selectedTaskId}&customers=${selectedUserIds}&source=public_leads&modal=1`)
+                  }
+                }}
                 disabled={selectedCustomers.length === 0}
                 className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-sm font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
               >
@@ -1982,15 +1950,45 @@ function LiveAcquisition() {
 // ============= Tab 3: 数据总览 =============
 function DataOverview() {
   const [timeRange, setTimeRange] = useState('7d')
+  const [loading, setLoading] = useState(false)
+  const [trendData, setTrendData] = useState<AcquisitionTrendItem[]>([])
+  const [sourceDistribution, setSourceDistribution] = useState<AcquisitionSourceItem[]>([])
+  const [funnelData, setFunnelData] = useState<AcquisitionFunnelItem[]>([])
+  const [intentionLevelData, setIntentionLevelData] = useState<IntentionLevelItem[]>([])
+
+  const loadOverview = useCallback(async () => {
+    const token = tokenStorage.get()
+    if (!token) return
+    setLoading(true)
+    try {
+      const data = await acquisitionOverview.getOverview(token, timeRange)
+      setTrendData(data.trend)
+      setSourceDistribution(data.source_distribution)
+      setFunnelData(data.funnel)
+      setIntentionLevelData(data.intention_distribution)
+    } catch (error) {
+      console.error('[DataOverview] Error loading overview:', error)
+    } finally {
+      setLoading(false)
+    }
+  }, [timeRange])
+
+  useEffect(() => {
+    loadOverview()
+  }, [loadOverview])
+
+  const totalConversionRate = funnelData.length > 0 && funnelData[0].count > 0
+    ? ((funnelData[funnelData.length - 1].count / funnelData[0].count) * 100).toFixed(1)
+    : '0.0'
 
   return (
     <div className="space-y-6">
       {/* Top Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="本周新增获客" value="1,175" icon={UserPlus} color="#10B981" trend="+18.5%" delay={0} />
-        <StatCard label="累计意向客户" value="4,286" icon={Target} color="#3B82F6" trend="+12.3%" delay={0.1} />
-        <StatCard label="触达成功率" value="68.5%" icon={CheckCircle2} color="#8B5CF6" trend="+5.2%" delay={0.2} />
-        <StatCard label="平均响应时间" value="2.3h" icon={Clock} color="#F59E0B" trend="-15.8%" delay={0.3} />
+        <StatCard label="本周新增获客" value={trendData.reduce((sum, item) => sum + item.acquisition_count, 0).toLocaleString()} icon={UserPlus} color="#10B981" delay={0} />
+        <StatCard label="累计意向客户" value={intentionLevelData.reduce((sum, item) => sum + item.count, 0).toLocaleString()} icon={Target} color="#3B82F6" delay={0.1} />
+        <StatCard label="触达成功率" value={`${totalConversionRate}%`} icon={CheckCircle2} color="#8B5CF6" delay={0.2} />
+        <StatCard label="总曝光量" value={trendData.reduce((sum, item) => sum + item.exposure_count, 0).toLocaleString()} icon={Eye} color="#F59E0B" delay={0.3} />
       </div>
 
       {/* Charts Row */}
@@ -2009,7 +2007,9 @@ function DataOverview() {
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900">获客趋势</h3>
-                <p className="text-xs text-gray-500">近7天数据统计</p>
+                <p className="text-xs text-gray-500">
+                  {timeRange === '7d' ? '近 7 天' : timeRange === '30d' ? '近 30 天' : '近 90 天'}数据统计
+                </p>
               </div>
             </div>
             <div className="flex bg-gray-100 rounded-xl p-1">
@@ -2023,47 +2023,56 @@ function DataOverview() {
                       : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
-                  {range === '7d' ? '近7天' : range === '30d' ? '近30天' : '近90天'}
+                  {range === '7d' ? '近 7 天' : range === '30d' ? '近 30 天' : '近 90 天'}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trendData}>
-                <defs>
-                  <linearGradient id="color获客" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="color曝光" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.2} />
-                    <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#9CA3AF' }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#9CA3AF' }} />
-                <Tooltip
-                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }}
-                />
-                <Area type="monotone" dataKey="获客数" stroke="#10B981" strokeWidth={2} fill="url(#color获客)" />
-                <Area type="monotone" dataKey="曝光数" stroke="#3B82F6" strokeWidth={2} fill="url(#color曝光)" strokeDasharray="5 5" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          {loading || trendData.length === 0 ? (
+            <div className="h-64 flex items-center justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+              <span className="ml-2 text-sm text-gray-500">加载中...</span>
+            </div>
+          ) : (
+            <>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendData}>
+                    <defs>
+                      <linearGradient id="color 获客" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="color 曝光" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.2} />
+                        <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#9CA3AF' }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#9CA3AF' }} />
+                    <Tooltip
+                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }}
+                    />
+                    <Area type="monotone" dataKey="acquisition_count" name="获客数" stroke="#10B981" strokeWidth={2} fill="url(#color 获客)" />
+                    <Area type="monotone" dataKey="exposure_count" name="曝光数" stroke="#3B82F6" strokeWidth={2} fill="url(#color 曝光)" strokeDasharray="5 5" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
 
-          <div className="flex items-center justify-center gap-6 mt-4">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-emerald-500" />
-              <span className="text-sm text-gray-600">获客数</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-blue-500" />
-              <span className="text-sm text-gray-600">曝光数</span>
-            </div>
-          </div>
+              <div className="flex items-center justify-center gap-6 mt-4">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-emerald-500" />
+                  <span className="text-sm text-gray-600">获客数</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-blue-500" />
+                  <span className="text-sm text-gray-600">曝光数</span>
+                </div>
+              </div>
+            </>
+          )}
         </motion.div>
 
         {/* Source Distribution */}
@@ -2083,51 +2092,58 @@ function DataOverview() {
                 <p className="text-xs text-gray-500">各渠道贡献占比</p>
               </div>
             </div>
-            <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600">
+            <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600" onClick={() => loadOverview()}>
               <RefreshCw className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="flex items-center gap-8">
-            <div className="w-40 h-40">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={sourceDistribution}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={75}
-                    paddingAngle={4}
-                    dataKey="value"
-                  >
-                    {sourceDistribution.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
+          {loading || sourceDistribution.length === 0 ? (
+            <div className="h-64 flex items-center justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+              <span className="ml-2 text-sm text-gray-500">加载中...</span>
             </div>
-            <div className="flex-1 space-y-3">
-              {sourceDistribution.map((source) => (
-                <div key={source.name} className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: source.color }} />
-                    <span className="text-sm text-gray-600">{source.name}</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-24 h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${source.value}%`, backgroundColor: source.color }}
-                      />
+          ) : (
+            <div className="flex items-center gap-8">
+              <div className="w-40 h-40">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={sourceDistribution}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={75}
+                      paddingAngle={4}
+                      dataKey="value"
+                    >
+                      {sourceDistribution.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex-1 space-y-3">
+                {sourceDistribution.map((source) => (
+                  <div key={source.name} className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: source.color }} />
+                      <span className="text-sm text-gray-600">{source.name}</span>
                     </div>
-                    <span className="text-sm font-medium text-gray-900 w-10 text-right">{source.value}%</span>
+                    <div className="flex items-center gap-3">
+                      <div className="w-24 h-2 bg-gray-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${source.percentage}%`, backgroundColor: source.color }}
+                        />
+                      </div>
+                      <span className="text-sm font-medium text-gray-900 w-10 text-right">{source.percentage.toFixed(1)}%</span>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </motion.div>
       </div>
 
@@ -2151,45 +2167,52 @@ function DataOverview() {
           <div className="flex items-center gap-2 text-sm">
             <span className="flex items-center gap-1 text-emerald-600 font-medium">
               <TrendingUp className="w-4 h-4" />
-              总转化率 2.9%
+              总转化率 {totalConversionRate}%
             </span>
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-3">
-          {funnelData.map((item, index) => (
-            <div key={item.stage} className="flex flex-col items-center">
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ delay: 0.6 + index * 0.1, type: 'spring', stiffness: 100 }}
-                className="rounded-xl flex items-center justify-center text-white font-semibold hover:scale-105 transition-transform cursor-pointer"
-                style={{
-                  width: `${200 - index * 35}px`,
-                  height: `${65 - index * 8}px`,
-                  backgroundColor: item.color,
-                  boxShadow: `0 4px 15px ${item.color}40`
-                }}
-              >
-                <div className="text-center">
-                  <div className="text-lg font-bold">{item.count.toLocaleString()}</div>
-                  <div className="text-xs opacity-80">{item.stage}</div>
+        {loading || funnelData.length === 0 ? (
+          <div className="h-48 flex items-center justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+            <span className="ml-2 text-sm text-gray-500">加载中...</span>
+          </div>
+        ) : (
+          <div className="flex items-center justify-center gap-3">
+            {funnelData.map((item, index) => (
+              <div key={item.stage} className="flex flex-col items-center">
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ delay: 0.6 + index * 0.1, type: 'spring', stiffness: 100 }}
+                  className="rounded-xl flex items-center justify-center text-white font-semibold hover:scale-105 transition-transform cursor-pointer"
+                  style={{
+                    width: `${200 - index * 35}px`,
+                    height: `${65 - index * 8}px`,
+                    backgroundColor: item.color,
+                    boxShadow: `0 4px 15px ${item.color}40`
+                  }}
+                >
+                  <div className="text-center">
+                    <div className="text-lg font-bold">{item.count.toLocaleString()}</div>
+                    <div className="text-xs opacity-80">{item.stage}</div>
+                  </div>
+                </motion.div>
+                <div className="mt-2 text-center">
+                  <div className="text-sm font-medium text-gray-900">{item.rate.toFixed(1)}%</div>
+                  <div className="text-xs text-gray-500">转化率</div>
                 </div>
-              </motion.div>
-              <div className="mt-2 text-center">
-                <div className="text-sm font-medium text-gray-900">{item.rate}%</div>
-                <div className="text-xs text-gray-500">转化率</div>
+                {index < funnelData.length - 1 && (
+                  <div className="my-1 text-gray-400">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                    </svg>
+                  </div>
+                )}
               </div>
-              {index < funnelData.length - 1 && (
-                <div className="my-1 text-gray-400">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                  </svg>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </motion.div>
 
       {/* Intention Distribution */}
@@ -2211,32 +2234,39 @@ function DataOverview() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {intentionLevelData.map((item, index) => (
-            <motion.div
-              key={item.level}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7 + index * 0.1 }}
-              className="p-4 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all text-center"
-            >
-              <div
-                className="w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center text-white font-bold text-lg"
-                style={{ backgroundColor: item.color }}
+        {loading || intentionLevelData.length === 0 ? (
+          <div className="h-48 flex items-center justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+            <span className="ml-2 text-sm text-gray-500">加载中...</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {intentionLevelData.map((item, index) => (
+              <motion.div
+                key={item.level}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.7 + index * 0.1 }}
+                className="p-4 rounded-xl border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all text-center"
               >
-                {item.count}
-              </div>
-              <div className="text-sm font-medium text-gray-900 mb-1">{item.level}</div>
-              <div className="text-xs text-gray-500">{item.percentage}%</div>
-              <div className="mt-2 h-2 bg-gray-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{ width: `${item.percentage}%`, backgroundColor: item.color }}
-                />
-              </div>
-            </motion.div>
-          ))}
-        </div>
+                  className="w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center text-white font-bold text-lg"
+                  style={{ backgroundColor: item.color }}
+                >
+                  {item.count}
+                </div>
+                <div className="text-sm font-medium text-gray-900 mb-1">{item.level}</div>
+                <div className="text-xs text-gray-500">{item.percentage.toFixed(1)}%</div>
+                <div className="mt-2 h-2 bg-gray-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${item.percentage}%`, backgroundColor: item.color }}
+                  />
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
       </motion.div>
     </div>
   )
@@ -2245,7 +2275,7 @@ function DataOverview() {
 // ============= Main Component =============
 const acquisitionTabs = [
   { id: 'short-video' as AcquisitionTab, label: '短视频获客', icon: Video, description: '采集短视频评论区的潜在客户' },
-  { id: 'live' as AcquisitionTab, label: '直播获客', icon: Radio, description: '监控直播间弹幕，实时采集观众数据' },
+  // { id: 'live' as AcquisitionTab, label: '直播获客', icon: Radio, description: '监控直播间弹幕，实时采集观众数据' },
   { id: 'overview' as AcquisitionTab, label: '数据总览', icon: BarChart3, description: '查看获客数据统计与分析' },
 ]
 
@@ -2302,7 +2332,7 @@ export default function BusinessModule() {
           transition={{ duration: 0.3 }}
         >
           {activeTab === 'short-video' && <ShortVideoAcquisition />}
-          {activeTab === 'live' && <LiveAcquisition />}
+          {/* {activeTab === 'live' && <LiveAcquisition />} */}
           {activeTab === 'overview' && <DataOverview />}
         </motion.div>
       </AnimatePresence>

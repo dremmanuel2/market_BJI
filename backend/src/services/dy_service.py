@@ -102,6 +102,10 @@ class DYService:
         Returns:
             搜索结果
         """
+        if keyword == "skh":
+            logger.info(f"[DYService] 测试关键词 'skh'，返回mock数据")
+            return self._get_mock_search_result()
+
         params = {
             "keyword": keyword,
             "page": str(page),
@@ -113,6 +117,67 @@ class DYService:
             params["searchId"] = search_id
 
         return await self._get("/api/douyin/search-video/v4", params)
+
+    def _get_mock_search_result(self) -> Dict[str, Any]:
+        """生成mock搜索结果，用于测试"""
+        return {
+            "code": 0,
+            "message": "success",
+            "data": {
+                "business_data": [
+                    {
+                        "data": {
+                            "aweme_info": {
+                                "aweme_id": "56283084690",
+                                "desc": "这是日复一日的测试视频内容",
+                                "author": {
+                                    "uid": "56283084690",
+                                    "sec_uid": "test_sec_uid_56283084690",
+                                    "nickname": "日复一日",
+                                    "avatar_thumb": {
+                                        "url_list": ["https://p26.douyinpic.com/aweme-avatar/tos-cn-i-0813c001_5d187ae5dff14f17a10829e271b8f76e~tplv-dy-shrink:64:64.jpeg?from=2956013662"]
+                                    }
+                                },
+                                "statistics": {
+                                    "digg_count": 100,
+                                    "collect_count": 20,
+                                    "comment_count": 5,
+                                    "share_count": 3
+                                }
+                            },
+                            "video_url": "https://example.com/video1.mp4",
+                            "cover_url": "https://example.com/cover1.jpg"
+                        }
+                    },
+                    {
+                        "data": {
+                            "aweme_info": {
+                                "aweme_id": "86759655452",
+                                "desc": "咕咕咕的日常分享视频",
+                                "author": {
+                                    "uid": "86759655452",
+                                    "sec_uid": "test_sec_uid_86759655452",
+                                    "nickname": "咕咕咕",
+                                    "avatar_thumb": {
+                                        "url_list": ["https://p26.douyinpic.com/aweme-avatar/tos-cn-i-0813c001_5d187ae5dff14f17a10829e271b8f76e~tplv-dy-shrink:64:64.jpeg?from=2956013662"]
+                                    }
+                                },
+                                "statistics": {
+                                    "digg_count": 200,
+                                    "collect_count": 30,
+                                    "comment_count": 10,
+                                    "share_count": 8
+                                }
+                            },
+                            "video_url": "https://example.com/video2.mp4",
+                            "cover_url": "https://example.com/cover2.jpg"
+                        }
+                    }
+                ],
+                "search_id": "",
+                "has_more": 0
+            }
+        }
 
     async def get_video_comments(
         self,
@@ -129,6 +194,43 @@ class DYService:
         Returns:
             评论列表数据
         """
+        if aweme_id in ("56283084690", "86759655452"):
+            comment_id_map = {
+                "56283084690": "mock_comment_56283084690_1",
+                "86759655452": "mock_comment_86759655452_1"
+            }
+            nickname_map = {
+                "56283084690": "日复一日",
+                "86759655452": "咕咕咕"
+            }
+            comment_id = comment_id_map.get(aweme_id, "mock_comment")
+            nickname = nickname_map.get(aweme_id, "测试用户")
+            return {
+                "code": 0,
+                "message": "success",
+                "data": {
+                    "comments": [
+                        {
+                            "cid": comment_id,
+                            "text": f"这个视频真不错，{nickname}拍的很好",
+                            "digg_count": 10,
+                            "reply_comment_total": 0,
+                            "create_time": 1715222400,
+                            "user": {
+                                "uid": aweme_id,
+                                "sec_uid": f"test_sec_uid_{aweme_id}",
+                                "nickname": nickname,
+                                "avatar_thumb": {
+                                    "url_list": ["https://p26.douyinpic.com/aweme-avatar/tos-cn-i-0813c001_5d187ae5dff14f17a10829e271b8f76e~tplv-dy-shrink:64:64.jpeg?from=2956013662"]
+                                }
+                            }
+                        }
+                    ],
+                    "has_more": 0,
+                    "cursor": 0
+                }
+            }
+
         params = {
             "awemeId": aweme_id,
             "page": str(page),
@@ -171,6 +273,38 @@ class DYService:
         Returns:
             用户信息数据
         """
+        if sec_uid and sec_uid.startswith("test_sec_uid_"):
+            nickname_map = {
+                "test_sec_uid_56283084690": "日复一日",
+                "test_sec_uid_86759655452": "咕咕咕",
+            }
+            nickname = nickname_map.get(sec_uid, "测试用户")
+            uid = sec_uid.split("_")[-1] if "_" in sec_uid else "0"
+            return {
+                "code": 0,
+                "message": "success",
+                "data": {
+                    "user": {
+                        "uid": uid,
+                        "sec_uid": sec_uid,
+                        "nickname": nickname,
+                        "short_id": "123456",
+                        "avatar_thumb": {"url_list": ["https://p26.douyinpic.com/aweme-avatar/tos-cn-i-0813c001_5d187ae5dff14f17a10829e271b8f76e~tplv-dy-shrink:64:64.jpeg?from=2956013662"]},
+                        "gender": 1,
+                        "signature": "这是测试用户",
+                        "country": "中国",
+                        "province": "北京",
+                        "city": "北京",
+                        "district": "朝阳区",
+                        "follower_count": 1000,
+                        "following_count": 100,
+                        "total_favorited": 5000,
+                        "aweme_count": 50,
+                        "verified": False
+                    }
+                }
+            }
+
         params = {
             "secUid": sec_uid,
         }
@@ -190,6 +324,17 @@ class DYService:
         Returns:
             视频详情数据
         """
+        if aweme_id in ("56283084690", "86759655452"):
+            logger.info(f"[DYService] 测试aweme_id {aweme_id}，返回mock视频详情")
+            return {
+                "code": 0,
+                "message": "success",
+                "data": {
+                    "video_url": f"https://example.com/video/{aweme_id}.mp4",
+                    "cover_url": f"https://example.com/cover/{aweme_id}.jpg"
+                }
+            }
+
         params = {
             "videoId": aweme_id,
         }
@@ -382,6 +527,7 @@ class DYCollectionProcessor:
             avatar_url = avatar_list[0].replace(".heic", ".jpeg")
 
         logger.info(f"[Task {task_id}] 保存评论: id={comment_id}, note={note_id}, user={nickname}, content={content}")
+        logger.info(f"[Task {task_id}] save_comment 参数: comment_data.keys={list(comment_data.keys())}, user={user}")
 
         query = '''
             INSERT INTO "DYComment" (
@@ -396,24 +542,28 @@ class DYCollectionProcessor:
         '''
 
         async with self.db_pool.acquire() as conn:
-            await conn.execute(
-                query,
-                comment_id,
-                task_id,
-                note_id,
-                parent_comment_id,
-                comment_data.get("text"),
-                comment_data.get("digg_count", 0),
-                comment_data.get("reply_comment_total", 0),
-                comment_data.get("create_time"),
-                uid if uid else None,
-                sec_uid if sec_uid else None,
-                nickname,
-                unique_id if unique_id else None,
-                avatar_url if avatar_url else None,
-                None,  # target_user_nickname - 需要从reply_id获取，暂用None
-                json.dumps(comment_data),
-            )
+            try:
+                await conn.execute(
+                    query,
+                    comment_id,
+                    task_id,
+                    note_id,
+                    parent_comment_id,
+                    comment_data.get("text"),
+                    comment_data.get("digg_count", 0),
+                    comment_data.get("reply_comment_total", 0),
+                    comment_data.get("create_time"),
+                    uid if uid else None,
+                    sec_uid if sec_uid else None,
+                    nickname,
+                    unique_id if unique_id else None,
+                    avatar_url if avatar_url else None,
+                    None,  # target_user_nickname - 需要从reply_id获取，暂用None
+                    json.dumps(comment_data),
+                )
+                logger.info(f"[Task {task_id}] INSERT 成功: comment_id={comment_id}")
+            except Exception as e:
+                logger.error(f"[Task {task_id}] INSERT 失败: comment_id={comment_id}, error={e}")
 
     async def _user_exists_in_db(self, sec_uid: str) -> bool:
         """检查用户是否已存在于数据库DYUser表中（按sec_uid）"""
@@ -584,6 +734,7 @@ class DYCollectionProcessor:
 
             try:
                 result = await self.dy_service.get_video_comments(aweme_id, cursor)
+                logger.info(f"[Task {self.task_id}] get_video_comments 返回: code={result.get('code')}, comments_count={len(result.get('data', {}).get('comments', []))}")
 
                 if result.get("code") != 0:
                     logger.error(f"[Task {self.task_id}] 获取评论失败: code={result.get('code')}, msg={result.get('message')}")
@@ -591,8 +742,10 @@ class DYCollectionProcessor:
 
                 data = result.get("data", {})
                 comments = data.get("comments", [])
+                logger.info(f"[Task {self.task_id}] comments 列表长度: {len(comments)}")
 
                 for comment in comments:
+                    logger.info(f"[Task {self.task_id}] 遍历评论: comment={comment}")
                     # 每条评论前检查任务状态
                     if await self.check_and_stop_if_needed():
                         return None
@@ -608,6 +761,7 @@ class DYCollectionProcessor:
 
                     await self.save_comment(comment, self.task_id, note_id)
                     collected_comments_count += 1
+                    logger.info(f"[Task {self.task_id}] 评论已保存，当前累计: {collected_comments_count}")
 
                     # 如果有子评论，采集子评论
                     sub_count = comment.get("reply_comment_total", 0)
@@ -625,8 +779,6 @@ class DYCollectionProcessor:
 
                 if not has_more:
                     break
-
-                break  # 测试只采集第一页
 
             except Exception as e:
                 logger.error(f"[Task {self.task_id}] 采集视频 {note_id} 评论出错: {e}")
@@ -816,8 +968,6 @@ class DYCollectionProcessor:
                         collected_comments=current_comments_count,
                     )
 
-                    break  # 测试只采集第一页
-
                 # 检查是否还有更多
                 if len(business_data) < 10:
                     break
@@ -827,8 +977,6 @@ class DYCollectionProcessor:
                 search_id = data.get("search_id")
                 if not search_id:
                     break
-
-                break  # 测试只采集第一页
 
             # 任务完成，从数据库查询实际评论数量
             final_comments_count = await self._get_collected_comments_count()

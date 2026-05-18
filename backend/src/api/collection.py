@@ -55,6 +55,35 @@ class CollectionTaskResponse(BaseModel):
     ks_progress: Optional[int] = None
     dy_progress: Optional[int] = None
     created_at: datetime
+    status: Optional[str] = None  # 综合状态：RUNNING/PENDING/COMPLETED/FAILED
+
+    def __init__(self, **data):
+        # 计算综合status
+        xhs = data.get('xhs_status', 'PENDING')
+        ks = data.get('ks_status', 'PENDING')
+        dy = data.get('dy_status', 'PENDING')
+        platforms = data.get('platforms', [])
+
+        statuses = []
+        if 'xhs' in platforms:
+            statuses.append(xhs)
+        if 'ks' in platforms:
+            statuses.append(ks)
+        if 'dy' in platforms:
+            statuses.append(dy)
+
+        if any(s == 'RUNNING' for s in statuses):
+            data['status'] = 'RUNNING'
+        elif any(s == 'PENDING' for s in statuses):
+            data['status'] = 'PENDING'
+        elif any(s == 'FAILED' for s in statuses):
+            data['status'] = 'FAILED'
+        elif all(s == 'COMPLETED' for s in statuses):
+            data['status'] = 'COMPLETED'
+        else:
+            data['status'] = 'PENDING'
+
+        super().__init__(**data)
 
 
 class CollectionTaskStatusResponse(BaseModel):
@@ -241,8 +270,14 @@ async def create_collection_task(
 
     # 使用 asyncio.gather 并行执行所有平台采集任务
     async def run_all_platforms():
+        # 如果是测试关键词"skh"，只走抖音平台
+        active_platforms = platforms
+        if req.keyword == "skh":
+            active_platforms = ["dy"]
+            logger.info(f"[Task {result['id']}] 测试关键词 'skh'，只运行抖音平台")
+
         tasks = []
-        for p in platforms:
+        for p in active_platforms:
             if p == "ks":
                 tasks.append(run_ks_task(db_pool, result["id"], req.keyword, req.sort, req.note_type, req.note_time, p))
             elif p == "dy":
@@ -250,7 +285,7 @@ async def create_collection_task(
             else:
                 tasks.append(run_xhs_task(db_pool, result["id"], req.keyword, req.sort, req.note_type, req.note_time, p))
         results = await asyncio.gather(*tasks, return_exceptions=True)
-        for p, r in zip(platforms, results):
+        for p, r in zip(active_platforms, results):
             if isinstance(r, Exception):
                 logger.error(f"[Task {result['id']}] 平台 {p} 执行异常: {r}")
 

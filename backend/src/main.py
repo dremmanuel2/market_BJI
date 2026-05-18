@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .core.config import get_settings
 from .db.database import init_pool, close_pool
 from .api import api_router
+from .services.bot_worker import bot_worker
 
 settings = get_settings()
 
@@ -19,8 +20,10 @@ async def lifespan(app: FastAPI):
     """Application lifespan manager - handles startup and shutdown."""
     # Startup
     await init_pool()
+    await bot_worker.start()
     yield
     # Shutdown
+    await bot_worker.stop()
     await close_pool()
 
 

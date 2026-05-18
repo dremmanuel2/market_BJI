@@ -1,0 +1,976 @@
+generator client {
+  provider = "prisma-client-py"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id                        String                     @id @default(uuid())
+  name                      String
+  logo                      String?
+  industry                  String?
+  plan                      String                     @default("free")
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+  batchMessageTemplates     BatchMessageTemplate[]
+  batchSendRecords          BatchSendRecord[]
+  batchSendStrategies       BatchSendStrategy[]
+  collectionTasks           CollectionTask[]
+  customerTags              CustomerTag[]
+  enterprises               Enterprise[]
+  enterpriseCollectionTasks EnterpriseCollectionTask[]
+  gaodeCollectionTasks      GaodeCollectionTask[]
+  gaodeMerchants            GaodeMerchant[]
+  leads                     Lead[]
+  leadTasks                 LeadTask[]
+  socialAccounts            SocialAccount[]
+  users                     User[]
+  userRoles                 UserRole[]
+  wechatAccounts            WechatAccount[]
+}
+
+model User {
+  id                        String                     @id @default(uuid())
+  email                     String                     @unique
+  name                      String
+  password                  String
+  role                      String                     @default("MEMBER")
+  avatar                    String?
+  companyId                 String
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+  batchMessageTemplates     BatchMessageTemplate[]
+  batchSendRecords          BatchSendRecord[]
+  batchSendStrategies       BatchSendStrategy[]
+  collectionTasks           CollectionTask[]
+  enterpriseCollectionTasks EnterpriseCollectionTask[]
+  gaodeCollectionTasks      GaodeCollectionTask[]
+  leadTasks                 LeadTask[]
+  socialAccounts            SocialAccount[]            @relation("SocialAccountAssignee")
+  company                   Company                    @relation(fields: [companyId], references: [id])
+  userRoles                 UserRole[]
+  wechatAccounts            WechatAccount[]            @relation("WechatAccountAssignee")
+}
+
+model Role {
+  id              String           @id @default(uuid())
+  name            String           @unique
+  permissions     Json             @default("[]")
+  description     String?
+  createdAt       DateTime         @default(now())
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+}
+
+model Permission {
+  id              String           @id @default(uuid())
+  resource        String
+  action          String
+  description     String?
+  createdAt       DateTime         @default(now())
+  rolePermissions RolePermission[]
+
+  @@unique([resource, action])
+}
+
+model UserRole {
+  id        String   @id @default(uuid())
+  userId    String
+  roleId    String
+  companyId String
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id])
+  role      Role     @relation(fields: [roleId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, roleId])
+}
+
+model RolePermission {
+  id           String     @id @default(uuid())
+  roleId       String
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id])
+  role         Role       @relation(fields: [roleId], references: [id])
+
+  @@unique([roleId, permissionId])
+}
+
+model SocialAccount {
+  id           String   @id @default(uuid())
+  platform     String
+  accountName  String
+  accountId    String
+  avatar       String?
+  accessToken  String?
+  refreshToken String?
+  status       String   @default("OFFLINE")
+  assigneeId   String?
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  assignee     User?    @relation("SocialAccountAssignee", fields: [assigneeId], references: [id])
+  company      Company  @relation(fields: [companyId], references: [id])
+}
+
+model WechatAccount {
+  id         String   @id @default(uuid())
+  type       String
+  nickname   String
+  wechatId   String
+  avatar     String?
+  status     String   @default("OFFLINE")
+  companyId  String
+  assigneeId String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  assignee   User?    @relation("WechatAccountAssignee", fields: [assigneeId], references: [id])
+  company    Company  @relation(fields: [companyId], references: [id])
+}
+
+model LeadTask {
+  id          String   @id @default(uuid())
+  type        String
+  keyword     String?
+  filters     Json     @default("{}")
+  status      String   @default("PENDING")
+  resultCount Int      @default(0)
+  userId      String
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  industry    String?  @db.VarChar(100)
+  leads       Lead[]
+  company     Company  @relation(fields: [companyId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+model Lead {
+  id               String            @id @default(uuid())
+  taskId           String?
+  name             String?
+  phone            String?
+  email            String?
+  companyName      String?
+  address          String?
+  platform         String?
+  platformUid      String?
+  profileUrl       String?
+  avatarUrl        String?
+  gender           String?
+  location         String?
+  ipLocation       String?
+  fans             Int?
+  follows          Int?
+  source           String?
+  status           String            @default("NEW")
+  tags             Json              @default("[]")
+  companyId        String
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  sourceTaskId     String?
+  sourceTaskType   String?
+  industry         String?           @db.VarChar(100)
+  reach_count      Int?              @default(0)
+  last_reach_at    DateTime?         @db.Timestamp(6)
+  batchSendRecords BatchSendRecord[]
+  company          Company           @relation(fields: [companyId], references: [id])
+  task             LeadTask?         @relation(fields: [taskId], references: [id])
+  leadTags         LeadTag[]
+}
+
+model LivestreamMonitor {
+  id           String   @id @default(uuid())
+  platformUrl  String
+  streamerName String?
+  status       String   @default("MONITORING")
+  commentCount Int      @default(0)
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model CustomerTag {
+  id        String    @id @default(uuid())
+  name      String
+  color     String?
+  type      String?
+  companyId String
+  createdAt DateTime  @default(now())
+  company   Company   @relation(fields: [companyId], references: [id])
+  leadTags  LeadTag[]
+}
+
+model LeadTag {
+  id        String      @id @default(uuid())
+  leadId    String
+  tagId     String
+  createdAt DateTime    @default(now())
+  lead      Lead        @relation(fields: [leadId], references: [id])
+  tag       CustomerTag @relation(fields: [tagId], references: [id])
+
+  @@unique([leadId, tagId])
+}
+
+model BatchMessageTemplate {
+  id          String            @id @default(uuid())
+  name        String
+  content     String?
+  category    String?
+  usageCount  Int               @default(0)
+  effectScore Float             @default(0.0)
+  description String?
+  platform    String            @default("ALL")
+  userId      String?
+  companyId   String
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  company     Company           @relation(fields: [companyId], references: [id])
+  user        User?             @relation(fields: [userId], references: [id])
+  sendRecords BatchSendRecord[]
+}
+
+model BatchSendRecord {
+  id           String               @id @default(uuid())
+  leadId       String
+  templateId   String
+  strategyId   String?
+  userId       String
+  platform     String?
+  status       String               @default("PENDING")
+  sendTime     DateTime             @default(now())
+  deliverTime  DateTime?
+  responseTime DateTime?
+  readStatus   Boolean              @default(false)
+  readTime     DateTime?
+  errorMessage String?
+  errorCode    String?
+  companyId    String
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  company      Company              @relation(fields: [companyId], references: [id])
+  lead         Lead                 @relation(fields: [leadId], references: [id])
+  strategy     BatchSendStrategy?   @relation(fields: [strategyId], references: [id])
+  template     BatchMessageTemplate @relation(fields: [templateId], references: [id])
+  user         User                 @relation(fields: [userId], references: [id])
+}
+
+model BatchSendStrategy {
+  id          String            @id @default(uuid())
+  name        String
+  description String?
+  type        String
+  config      String?
+  platform    String            @default("ALL")
+  priority    Int               @default(0)
+  status      String            @default("ACTIVE")
+  startDate   DateTime?
+  endDate     DateTime?
+  totalLimit  Int               @default(0)
+  dailyLimit  Int               @default(100)
+  userId      String?
+  companyId   String
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  sendRecords BatchSendRecord[]
+  company     Company           @relation(fields: [companyId], references: [id])
+  user        User?             @relation(fields: [userId], references: [id])
+}
+
+model TransferConfig {
+  id              String   @id @default(uuid())
+  type            String
+  douyinAccountId String?
+  wechatTarget    String
+  message         String
+  qrcodeUrl       String?
+  status          String   @default("ACTIVE")
+  companyId       String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model DMAggregation {
+  id             String    @id @default(uuid())
+  platform       String
+  accountId      String
+  customerName   String
+  customerAvatar String?
+  messages       Json      @default("[]")
+  expireAt       DateTime?
+  status         String    @default("UNREAD")
+  companyId      String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Consultation {
+  id           String   @id @default(uuid())
+  customerName String
+  channel      String
+  status       String   @default("PENDING")
+  messages     Json     @default("[]")
+  assignedTo   String?
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model KnowledgeBase {
+  id         String   @id @default(uuid())
+  category   String
+  question   String
+  answer     String
+  usageCount Int      @default(0)
+  companyId  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model CollectionTask {
+  id                 String       @id @default(uuid())
+  keyword            String
+  sort               String       @default("general")
+  note_type          String       @default("_0")
+  note_time          String?
+  total_notes        Int          @default(0)
+  collected_notes    Int          @default(0)
+  collected_comments Int          @default(0)
+  error_msg          String?
+  platforms          String[]     @default(["xhs"])
+  xhs_status         String       @default("PENDING")
+  ks_status          String       @default("PENDING")
+  dy_status          String       @default("PENDING")
+  xhs_progress       Int          @default(0)
+  ks_progress        Int          @default(0)
+  dy_progress        Int          @default(0)
+  user_id            String
+  company_id         String
+  created_at         DateTime     @default(now())
+  updated_at         DateTime     @updatedAt
+  company            Company      @relation(fields: [company_id], references: [id])
+  user               User         @relation(fields: [user_id], references: [id])
+  dyComments         DYComment[]
+  dyNotes            DYNote[]
+  ksComments         KSComment[]
+  ksNotes            KSNote[]
+  comments           XHSComment[]
+  notes              XHSNote[]
+
+  @@map("CollectionTask")
+}
+
+model XHSNote {
+  id               String         @id
+  task_id          String
+  title            String?
+  description      String?
+  type             String         @default("normal")
+  liked_count      Int            @default(0)
+  collected_count  Int            @default(0)
+  comments_count   Int            @default(0)
+  shared_count     Int            @default(0)
+  timestamp        Int?
+  user_id          String?
+  user_nickname    String?
+  user_red_id      String?
+  user_avatar      String?
+  user_followed    Boolean?
+  user_verified    Boolean?
+  images_list      Json           @default("[]")
+  tag_info         Json?
+  geo_info         Json?
+  interaction_area Json?
+  xsec_token       String?
+  corner_tag_info  Json?
+  raw_data         Json?
+  collected_at     DateTime       @default(now())
+  comments         XHSComment[]
+  task             CollectionTask @relation(fields: [task_id], references: [id])
+  user_info        XHSUser?       @relation("UserNotes", fields: [user_id], references: [userid])
+}
+
+model XHSComment {
+  id                   String         @id
+  task_id              String
+  note_id              String
+  parent_comment_id    String?
+  content              String
+  like_count           Int            @default(0)
+  sub_comment_count    Int            @default(0)
+  comment_type         Int            @default(0)
+  time                 Int?
+  status               Int            @default(0)
+  hidden               Boolean        @default(false)
+  downvoted            Boolean        @default(false)
+  liked                Boolean        @default(false)
+  collected            Boolean        @default(false)
+  pictures             Json           @default("[]")
+  at_users             Json           @default("[]")
+  show_tags            Json           @default("[]")
+  show_tags_v2         Json           @default("[]")
+  biz_label            Json?
+  translation_strategy Int            @default(10)
+  share_strategy       Int            @default(0)
+  score                Int            @default(0)
+  friend_liked_msg     String?
+  media_source_type    Int?
+  user_nickname        String?
+  user_red_id          String?
+  user_avatar          String?
+  user_level_image     String?
+  user_ai_agent        Boolean        @default(false)
+  target_user_nickname String?
+  target_user_red_id   String?
+  raw_data             Json?
+  collected_at         DateTime       @default(now())
+  note                 XHSNote        @relation(fields: [note_id], references: [id])
+  task                 CollectionTask @relation(fields: [task_id], references: [id])
+}
+
+model XHSUser {
+  userid                      String    @id
+  nickname                    String?
+  red_id                      String?
+  avatar                      String?
+  avatar_large                String?
+  gender                      Int?
+  desc                        String?
+  location                    String?
+  ip_location                 String?
+  follows                     Int?
+  fans                        Int?
+  liked                       Int?
+  collected                   Int?
+  ndiscovery                  Int?
+  nboards                     Int?
+  red_official_verified       Boolean   @default(false)
+  red_official_verify_type    Int?
+  red_official_verify_content String?
+  red_club                    Boolean   @default(false)
+  red_club_level              Int?
+  level_number                Int?
+  level_image_link            String?
+  tags                        Json      @default("[]")
+  interactions                Json      @default("[]")
+  banner_info                 Json?
+  tab_visible                 Json?
+  tab_public                  Json?
+  hula_tabs                   Json?
+  seller_info                 Json?
+  note_num_stat               Json?
+  share_info                  Json?
+  share_link                  String?
+  is_login_user_pro_account   Boolean   @default(false)
+  collected_notes_num         Int?
+  collected_product_num       Int?
+  collected_tags_num          Int?
+  collected_book_num          Int?
+  collected_brand_num         Int?
+  collected_movie_num         Int?
+  collected_poi_num           Int?
+  user_desc_info              Json?
+  collected_at                DateTime  @default(now())
+  notes                       XHSNote[] @relation("UserNotes")
+}
+
+model GaodeCollectionTask {
+  id                  String          @id @default(uuid())
+  keywords            String?
+  category            String          @default("全部")
+  city                String?
+  citylimit           Boolean         @default(false)
+  search_type         String          @default("keyword")
+  longitude           Float?
+  latitude            Float?
+  radius              Int             @default(1000)
+  status              String          @default("PENDING")
+  progress            Int             @default(0)
+  total_merchants     Int             @default(0)
+  collected_merchants Int             @default(0)
+  error_msg           String?
+  user_id             String
+  company_id          String
+  created_at          DateTime        @default(now())
+  updated_at          DateTime        @updatedAt
+  company             Company         @relation(fields: [company_id], references: [id])
+  user                User            @relation(fields: [user_id], references: [id])
+  merchants           GaodeMerchant[]
+}
+
+model GaodeMerchant {
+  id             String               @id
+  name           String?
+  location       String?
+  longitude      String?
+  latitude       String?
+  address        String?
+  type           String?
+  typecode       String?
+  phone          String?
+  cityname       String?
+  adname         String?
+  pname          String?
+  distance       String?
+  business_area  String?
+  tag            String?
+  pcode          String?
+  postcode       String?
+  website        String?
+  email          String?
+  alias          String?
+  contact_phone  String?
+  contact_wechat String?
+  contact_email  String?
+  task_id        String?
+  company_id     String?
+  collected_at   DateTime             @default(now())
+  updated_at     DateTime             @updatedAt
+  company        Company?             @relation(fields: [company_id], references: [id])
+  task           GaodeCollectionTask? @relation(fields: [task_id], references: [id])
+}
+
+model EnterpriseCollectionTask {
+  id                    String       @id @default(uuid())
+  keywords              String?
+  industry              String?
+  region                String?
+  status                String       @default("PENDING")
+  progress              Int          @default(0)
+  total_enterprises     Int          @default(0)
+  collected_enterprises Int          @default(0)
+  error_msg             String?
+  user_id               String
+  company_id            String
+  created_at            DateTime     @default(now())
+  updated_at            DateTime     @updatedAt
+  enterprises           Enterprise[]
+  company               Company      @relation(fields: [company_id], references: [id])
+  user                  User         @relation(fields: [user_id], references: [id])
+}
+
+model Enterprise {
+  id                 String                    @id
+  name               String
+  legal_person       String?
+  registered_capital String?
+  location           String?
+  industry           String?
+  registered_date    String?
+  status             String?
+  phone              String?
+  email              String?
+  website            String?
+  business_scope     String?
+  intent_level       String                    @default("MEDIUM")
+  task_id            String?
+  company_id         String?
+  collected_at       DateTime                  @default(now())
+  updated_at         DateTime                  @updatedAt
+  company            Company?                  @relation(fields: [company_id], references: [id])
+  task               EnterpriseCollectionTask? @relation(fields: [task_id], references: [id])
+}
+
+model KSNote {
+  id              String         @id
+  task_id         String
+  title           String?
+  description     String?
+  type            String         @default("normal")
+  liked_count     Int            @default(0)
+  collected_count Int            @default(0)
+  comments_count  Int            @default(0)
+  shared_count    Int            @default(0)
+  forward_count   Int            @default(0)
+  view_count      Int            @default(0)
+  timestamp       Int?
+  user_id         String?
+  user_nickname   String?
+  user_kwai_id    String?
+  user_avatar     String?
+  user_followed   Boolean?
+  user_verified   Boolean?
+  video_url       String?
+  cover_url       String?
+  living_info     Json?
+  raw_data        Json?
+  collected_at    DateTime       @default(now())
+  comments        KSComment[]
+  task            CollectionTask @relation(fields: [task_id], references: [id])
+  user_info       KSUser?        @relation("UserNotes", fields: [user_id], references: [userid])
+}
+
+model KSComment {
+  id                   String         @id
+  task_id              String
+  note_id              String
+  parent_comment_id    String?
+  content              String
+  like_count           Int            @default(0)
+  sub_comment_count    Int            @default(0)
+  time                 Int?
+  user_nickname        String?
+  user_kwai_id         String?
+  user_avatar          String?
+  target_user_nickname String?
+  target_user_kwai_id  String?
+  raw_data             Json?
+  collected_at         DateTime       @default(now())
+  note                 KSNote         @relation(fields: [note_id], references: [id])
+  task                 CollectionTask @relation(fields: [task_id], references: [id])
+}
+
+model KSUser {
+  userid                String   @id
+  kwai_id               String?
+  nickname              String?
+  avatar                String?
+  avatar_large          String?
+  gender                Int?
+  desc                  String?
+  location              String?
+  ip_location           String?
+  follows               Int?
+  fans                  Int?
+  liked                 Int?
+  collected             Int?
+  ndiscovery            Int?
+  red_official_verified Boolean  @default(false)
+  living_info           Json?
+  tags                  Json     @default("[]")
+  interactions          Json     @default("[]")
+  collected_at          DateTime @default(now())
+  notes                 KSNote[] @relation("UserNotes")
+}
+
+model DYNote {
+  id              String         @id
+  task_id         String
+  title           String?
+  description     String?
+  type            String         @default("video")
+  liked_count     Int            @default(0)
+  collected_count Int            @default(0)
+  comments_count  Int            @default(0)
+  shared_count    Int            @default(0)
+  forward_count   Int            @default(0)
+  view_count      Int            @default(0)
+  timestamp       Int?
+  user_id         String?
+  user_sec_uid    String?
+  user_nickname   String?
+  user_short_id   String?
+  user_avatar     String?
+  user_verified   Boolean?
+  video_url       String?
+  cover_url       String?
+  raw_data        Json?
+  collected_at    DateTime       @default(now())
+  comments        DYComment[]
+  task            CollectionTask @relation(fields: [task_id], references: [id])
+  user_info       DYUser?        @relation("UserNotes", fields: [user_sec_uid], references: [sec_uid])
+}
+
+model DYComment {
+  id                   String         @id
+  task_id              String
+  note_id              String
+  parent_comment_id    String?
+  content              String
+  like_count           Int            @default(0)
+  sub_comment_count    Int            @default(0)
+  time                 Int?
+  user_uid             String?
+  user_sec_uid         String?
+  user_nickname        String?
+  user_unique_id       String?
+  user_avatar          String?
+  target_user_nickname String?
+  raw_data             Json?
+  collected_at         DateTime       @default(now())
+  note                 DYNote         @relation(fields: [note_id], references: [id])
+  task                 CollectionTask @relation(fields: [task_id], references: [id])
+}
+
+model DYUser {
+  sec_uid      String   @id
+  uid          String?
+  nickname     String?
+  short_id     String?
+  avatar       String?
+  avatar_large String?
+  gender       Int?
+  signature    String?
+  country      String?
+  province     String?
+  city         String?
+  district     String?
+  fans         Int?
+  follows      Int?
+  liked        Int?
+  video_count  Int?
+  verified     Boolean  @default(false)
+  collected_at DateTime @default(now())
+  notes        DYNote[] @relation("UserNotes")
+}
+
+model DYContact {
+  id            String          @id @default(uuid())
+  userId        String
+  companyId     String
+  dyOpenId      String
+  dySecUid      String
+  dyNickname    String
+  dyAvatar      String?
+  remark        String?
+  gender        Int?
+  phone         String?
+  status        String          @default("NORMAL")
+  lastMessageAt DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  conversations DYConversation?
+  messages      DYMessage[]
+
+  @@index([userId, companyId])
+  @@index([dyOpenId])
+  @@index([companyId])
+}
+
+model DYConversation {
+  id                 String      @id @default(uuid())
+  userId             String
+  companyId          String
+  contactId          String      @unique
+  dyOpenId           String
+  dyNickname         String
+  dyAvatar           String?
+  remark             String?
+  lastMessageId      String?
+  lastMessageContent String?
+  lastMessageAt      DateTime?
+  unreadCount        Int         @default(0)
+  isTop              Boolean     @default(false)
+  isDeleted          Boolean     @default(false)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  contact            DYContact   @relation(fields: [contactId], references: [id])
+  messages           DYMessage[]
+
+  @@index([userId, companyId])
+  @@index([companyId])
+  @@index([lastMessageAt])
+}
+
+model DYMessage {
+  id           String         @id @default(uuid())
+  userId       String
+  companyId    String
+  contactId    String
+  dyOpenId     String
+  direction    String
+  messageType  String
+  content      String
+  mediaUrl     String?
+  thumbUrl     String?
+  duration     Int?
+  fileSize     Int?
+  status       String         @default("SENT")
+  isRevoked    Boolean        @default(false)
+  revokedAt    DateTime?
+  isRead       Boolean        @default(false)
+  readAt       DateTime?
+  createdAt    DateTime       @default(now())
+  isBot        Boolean        @default(false)
+  contact      DYContact      @relation(fields: [contactId], references: [id], map: "DYMessage_contact_fkey")
+  conversation DYConversation @relation(fields: [contactId], references: [id], map: "DYMessage_conversation_fkey")
+
+  @@index([userId, companyId])
+  @@index([contactId, createdAt])
+  @@index([companyId, createdAt])
+  @@index([dyOpenId])
+}
+
+model KSContact {
+  id            String          @id @default(uuid())
+  userId        String
+  companyId     String
+  ksUserId      String
+  ksKwaiId      String
+  ksNickname    String
+  ksAvatar      String?
+  remark        String?
+  gender        Int?
+  phone         String?
+  status        String          @default("NORMAL")
+  lastMessageAt DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  conversations KSConversation?
+  messages      KSMessage[]
+
+  @@index([userId, companyId])
+  @@index([ksUserId])
+  @@index([companyId])
+}
+
+model KSConversation {
+  id                 String      @id @default(uuid())
+  userId             String
+  companyId          String
+  contactId          String      @unique
+  ksUserId           String
+  ksKwaiId           String
+  ksNickname         String
+  ksAvatar           String?
+  remark             String?
+  lastMessageId      String?
+  lastMessageContent String?
+  lastMessageAt      DateTime?
+  unreadCount        Int         @default(0)
+  isTop              Boolean     @default(false)
+  isDeleted          Boolean     @default(false)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  contact            KSContact   @relation(fields: [contactId], references: [id])
+  messages           KSMessage[]
+
+  @@index([userId, companyId])
+  @@index([companyId])
+  @@index([lastMessageAt])
+}
+
+model KSMessage {
+  id           String         @id @default(uuid())
+  userId       String
+  companyId    String
+  contactId    String
+  ksUserId     String
+  direction    String
+  messageType  String
+  content      String
+  mediaUrl     String?
+  thumbUrl     String?
+  duration     Int?
+  fileSize     Int?
+  status       String         @default("SENT")
+  isRevoked    Boolean        @default(false)
+  revokedAt    DateTime?
+  isRead       Boolean        @default(false)
+  readAt       DateTime?
+  createdAt    DateTime       @default(now())
+  contact      KSContact      @relation(fields: [contactId], references: [id], map: "KSMessage_contact_fkey")
+  conversation KSConversation @relation(fields: [contactId], references: [id], map: "KSMessage_conversation_fkey")
+
+  @@index([userId, companyId])
+  @@index([contactId, createdAt])
+  @@index([companyId, createdAt])
+  @@index([ksUserId])
+}
+
+model XHSContact {
+  id            String           @id @default(uuid())
+  userId        String
+  companyId     String
+  xhsUserId     String
+  xhsRedId      String
+  xhsNickname   String
+  xhsAvatar     String?
+  remark        String?
+  gender        Int?
+  phone         String?
+  status        String           @default("NORMAL")
+  lastMessageAt DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  conversations XHSConversation?
+  messages      XHSMessage[]
+
+  @@index([userId, companyId])
+  @@index([xhsUserId])
+  @@index([companyId])
+}
+
+model XHSConversation {
+  id                 String       @id @default(uuid())
+  userId             String
+  companyId          String
+  contactId          String       @unique
+  xhsUserId          String
+  xhsRedId           String
+  xhsNickname        String
+  xhsAvatar          String?
+  remark             String?
+  lastMessageId      String?
+  lastMessageContent String?
+  lastMessageAt      DateTime?
+  unreadCount        Int          @default(0)
+  isTop              Boolean      @default(false)
+  isDeleted          Boolean      @default(false)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  contact            XHSContact   @relation(fields: [contactId], references: [id])
+  messages           XHSMessage[]
+
+  @@index([userId, companyId])
+  @@index([companyId])
+  @@index([lastMessageAt])
+}
+
+model XHSMessage {
+  id           String          @id @default(uuid())
+  userId       String
+  companyId    String
+  contactId    String
+  xhsUserId    String
+  direction    String
+  messageType  String
+  content      String
+  mediaUrl     String?
+  thumbUrl     String?
+  duration     Int?
+  fileSize     Int?
+  status       String          @default("SENT")
+  isRevoked    Boolean         @default(false)
+  revokedAt    DateTime?
+  isRead       Boolean         @default(false)
+  readAt       DateTime?
+  createdAt    DateTime        @default(now())
+  contact      XHSContact      @relation(fields: [contactId], references: [id], map: "XHSMessage_contact_fkey")
+  conversation XHSConversation @relation(fields: [contactId], references: [id], map: "XHSMessage_conversation_fkey")
+
+  @@index([userId, companyId])
+  @@index([contactId, createdAt])
+  @@index([companyId, createdAt])
+  @@index([xhsUserId])
+}
+
+model BotConfig {
+  id        String   @id @default(uuid())
+  enabled   Boolean  @default(false)
+  model     String   @default("minimax")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  companyId String   @unique
+}
+
+model B2BReachLog {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  company_id    String   @db.Uuid
+  target_type   String   @db.VarChar(20)
+  target_id     String   @db.VarChar(100)
+  reach_method  String   @db.VarChar(20)
+  reach_time    DateTime @default(now()) @db.Timestamp(6)
+  success       Boolean  @default(false)
+  response_time Int?
+  error_msg     String?
+  created_at    DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([company_id], map: "idx_b2b_reach_log_company")
+  @@index([target_type, target_id], map: "idx_b2b_reach_log_target")
+  @@index([reach_time], map: "idx_b2b_reach_log_time")
+}

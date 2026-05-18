@@ -12,6 +12,7 @@ from app.api.v1.endpoints import (
     knowledge_base,
     sales_scripts,
 )
+from app.api.v1.endpoints.acquisition_overview import router as acquisition_router
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -22,3 +23,4 @@ api_router.include_router(content_topics.router)
 api_router.include_router(leads.router)
 api_router.include_router(knowledge_base.router)
 api_router.include_router(sales_scripts.router)
+api_router.include_router(acquisition_router)

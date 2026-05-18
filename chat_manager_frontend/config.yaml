@@ -1,0 +1,36 @@
+# 数据库配置
+database:
+  host: "100.100.30.61"
+  port: 5488
+  user: "postgres"
+  password: "zju.edu.cn.bj"
+  name: "ai_market_message"
+
+# RabbitMQ配置
+rabbitmq:
+  host: "8.136.195.32"
+  port: 5672
+  user: "admin"
+  password: "FBREkFRESAGCffA"
+  virtual_host: "/"
+  queue_name: "douyin_message_queue"
+  dlx_queue_name: "douyin_message_dlx"
+  exchange_name: "douyin_message_exchange"
+  dlx_exchange_name: "douyin_message_dlx_exchange"
+
+# 用户配置
+user:
+  user_id: "user-001"
+  company_id: "company-001"
+  user_name: "默认用户"
+  company_name: "默认企业"
+
+# 频率限制
+rate_limit:
+  send_interval: 5
+  daily_limit: 100
+
+# 日志配置
+log:
+  log_dir: "logs"
+  log_level: "INFO"

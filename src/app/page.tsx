@@ -3,8 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import {
-  BarChart3, TrendingUp, Film, Share2, Users, MessageCircle, BookOpen,
-  ChevronRight, Zap, Shield, Rocket, ArrowRight, Play
+  ChevronRight, Zap, Shield, Rocket, ArrowRight, Play, Globe, Building2, Send, MessageCircle
 } from 'lucide-react'
 
 // Animation variants
@@ -23,67 +22,47 @@ const scaleIn = {
   visible: { opacity: 1, scale: 1, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } }
 }
 
-// Six Core Modules Data
+// Four Core Modules Data
 const coreModules = [
   {
-    id: 'content',
-    icon: TrendingUp,
-    title: '内容策划官',
-    subtitle: '策略驱动，内容先行',
-    description: '热点追踪、选题规划、营销策略、脚本生成、文案库管理、竞品分析',
-    color: '#FF6B00',
-    lightColor: '#FFF7ED',
-    features: ['热点追踪', '选题规划', '营销策略', '脚本生成']
-  },
-  {
-    id: 'media',
-    icon: Film,
-    title: '多媒体制作人',
-    subtitle: '批量生产，降本增效',
-    description: '素材管理、智能剪辑、数字人克隆、文生视频、文案仿写、合成任务',
-    color: '#8B5CF6',
-    lightColor: '#F5F3FF',
-    features: ['智能剪辑', '数字人克隆', '文生视频', 'AI仿写']
-  },
-  {
-    id: 'promoter',
-    icon: Share2,
-    title: '推广专员',
-    subtitle: '一键分发，全网覆盖',
-    description: '账号绑定、智能发布、定时任务、POI管理、投放分析',
-    color: '#3B82F6',
-    lightColor: '#EFF6FF',
-    features: ['多平台发布', '定时任务', 'POI挂载', '数据分析']
-  },
-  {
-    id: 'business',
-    icon: Users,
-    title: '市场情报官',
-    subtitle: '精准获客，高效转化',
-    description: '公域流量获客、B2B精准获客、客户资产中心、批量触达',
+    id: 'public_leads',
+    icon: Globe,
+    title: '公域流量获客',
+    subtitle: '短视频直播全平台获客',
+    description: '抖音、快手、小红书等多平台账号管理及内容发布',
     color: '#10B981',
     lightColor: '#ECFDF5',
-    features: ['短视频获客', '直播获客', '企业获客', '地图获客']
+    features: ['抖音获客', '快手获客', '小红书获客', '地图获客']
   },
   {
-    id: 'sales',
+    id: 'b2b_leads',
+    icon: Building2,
+    title: 'B2B精准获客',
+    subtitle: '企业信息精准触达',
+    description: '基于企业知识库的智能获客与精准触达',
+    color: '#10B981',
+    lightColor: '#ECFDF5',
+    features: ['企业获客', '知识库', '智能匹配', '精准触达']
+  },
+  {
+    id: 'batch_reach',
+    icon: Send,
+    title: '批量触达',
+    subtitle: '高效批量消息推送',
+    description: '支持多平台批量消息发送与触达效果分析',
+    color: '#10B981',
+    lightColor: '#ECFDF5',
+    features: ['批量发送', '多平台支持', '效果分析', '定时任务']
+  },
+  {
+    id: 'dm_aggregation',
     icon: MessageCircle,
-    title: '销售中心',
-    subtitle: '私信聚合，智能促单',
-    description: '聊查助手、微助手、销售话术、销售漏斗、订单管理、AI配置',
+    title: '私信聚合',
+    subtitle: '多平台私信统一管理',
+    description: '聚合多平台私信，AI智能回复，提升客服效率',
     color: '#F59E0B',
     lightColor: '#FFFBEB',
-    features: ['私信聚合', 'AI自动回复', '销售话术', '订单管理']
-  },
-  {
-    id: 'knowledge',
-    icon: BookOpen,
-    title: '知识顾问',
-    subtitle: '知识赋能，持续优化',
-    description: '知识库管理、智能问答、AI配置',
-    color: '#06B6D4',
-    lightColor: '#ECFEFF',
-    features: ['知识库管理', '智能问答', '智能问答']
+    features: ['多平台聚合', 'AI自动回复', '私信管理', '会话分析']
   }
 ]
 
@@ -92,7 +71,7 @@ const coreFeatures = [
   { icon: Zap, title: '全流程自动化', desc: '从内容生产到客户转化，一键搞定' },
   { icon: Shield, title: '安全稳定可靠', desc: '银行级加密，99.99%稳定运行' },
   { icon: Rocket, title: '效率提升10倍', desc: 'AI批量处理，极致降本增效' },
-  { icon: BarChart3, title: '数据驱动决策', desc: '实时数据分析，精准优化策略' }
+  { icon: Shield, title: '数据驱动决策', desc: '实时数据分析，精准优化策略' }
 ]
 
 export default function HomePage() {
@@ -237,7 +216,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Six Core Modules Section */}
+      {/* Four Core Modules Section */}
       <section className="py-24">
         <div className="max-w-7xl mx-auto px-6">
           <motion.div
@@ -248,13 +227,13 @@ export default function HomePage() {
             className="text-center mb-16"
           >
             <motion.span variants={fadeInUp} className="text-[#667eea] font-medium mb-4 block">
-              六大核心角色
+              四大核心功能
             </motion.span>
             <motion.h2 variants={fadeInUp} className="text-4xl md:text-5xl font-bold tracking-tighter mb-6">
-              角色化智能协作
+              精准获客与高效触达
             </motion.h2>
             <motion.p variants={fadeInUp} className="text-xl text-gray-600 max-w-[65ch] mx-auto">
-              每个角色既可独立运作，又能协同联动，真正实现用一套多智能体取代传统人工团队
+              覆盖公域流量获取、B2B精准获客、批量触达、私信聚合全流程
             </motion.p>
           </motion.div>
 
@@ -263,7 +242,7 @@ export default function HomePage() {
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8"
           >
             {coreModules.map((module) => (
               <motion.div
